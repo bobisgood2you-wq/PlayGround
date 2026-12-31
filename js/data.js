@@ -35,6 +35,37 @@ export const CAR_ITEMS = {
 };
 export const ITEM_IDS = Object.keys(CAR_ITEMS);
 
+export const SHOP_REFRESH_MS = 4 * 60 * 1000;
+
+// Garage paint jobs. `stock` keeps each kart's original palette.
+export const PAINTS = [
+  { id: 'stock', name: 'Stock', body: null },
+  { id: 'crimson', name: 'Crimson', body: '#FF3D5A', body2: '#B3122E', accent: '#FFE066', glow: '#FF5A6E' },
+  { id: 'sunset', name: 'Sunset', body: '#FF8A1F', body2: '#C24E00', accent: '#FFE45C', glow: '#FFA53D' },
+  { id: 'lemon', name: 'Lemon', body: '#FFD43B', body2: '#D19A00', accent: '#FF7A3C', glow: '#FFE66D' },
+  { id: 'lime', name: 'Lime', body: '#59D95B', body2: '#248F3A', accent: '#FFF176', glow: '#7DFF8A' },
+  { id: 'teal', name: 'Teal', body: '#20D6C2', body2: '#0B8E8A', accent: '#FFF3B0', glow: '#5CFFE8' },
+  { id: 'ocean', name: 'Ocean', body: '#2F8BFF', body2: '#1448B5', accent: '#FFE066', glow: '#63B3FF' },
+  { id: 'violet', name: 'Violet', body: '#8A5CFF', body2: '#4E24C4', accent: '#FFD166', glow: '#B28CFF' },
+  { id: 'pink', name: 'Bubblegum', body: '#FF5FA8', body2: '#C32470', accent: '#FFFFFF', glow: '#FF8CC6' },
+  { id: 'midnight', name: 'Midnight', body: '#2B3358', body2: '#11162E', accent: '#00F5FF', glow: '#6FE8FF' },
+  { id: 'pearl', name: 'Pearl', body: '#F4F6FF', body2: '#B9C2DF', accent: '#FF4D8D', glow: '#DCE7FF' }
+];
+
+export function paintById(id) {
+  return PAINTS.find(p => p.id === id) || PAINTS[0];
+}
+
+export function applyPaint(car, paintId) {
+  const paint = paintById(paintId);
+  if (!paint || !paint.body) return { ...car, palette: { ...car.palette } };
+  return {
+    ...car,
+    paint: paint.id,
+    palette: { ...car.palette, body: paint.body, body2: paint.body2, accent: paint.accent, glow: paint.glow }
+  };
+}
+
 export const CARS = [
   {
     id: 'bolt', name: 'Bolt Buggy', price: 0, style: 'hatch',
@@ -112,14 +143,14 @@ const ALL_TRACKS = [
   {
     id: 'playground', env: 'Playground', name: 'Playground Palooza',
     tagline: 'Recess is over. Hit the swings-side chicane!',
-    difficulty: 1, fx: 'sparkles',
+    targetTime: 43.5, difficulty: 1, fx: 'sparkles',
     palette: { bg1: '#B9E8B2', bg2: '#8DD3A6', surface: '#F2A542', border: '#9A4F1F', curbA: '#FF5A4E', curbB: '#FFF8E7', lane: '#FFF1CC', laneStyle: 'dash' },
     points: [[1062,1353],[1428,1351],[1808,1267],[1995,1028],[2005,769],[1974,508],[1722,294],[1338,247],[972,249],[592,333],[405,572],[395,831],[426,1092],[678,1306]]
   },
   {
     id: 'jungle', env: 'Jungle', name: 'Jungle Jam',
     tagline: 'Dusty trails, giant leaves and zero shortcuts.',
-    difficulty: 1, fx: 'leaves',
+    targetTime: 45.25, difficulty: 1, fx: 'leaves',
     palette: { bg1: '#226B48', bg2: '#3C9B5F', surface: '#B97B45', border: '#55351B', curbA: '#F7D04B', curbB: '#6E4423', lane: '#F3D9A4', laneStyle: 'dash' },
     points: [[1188,1456],[1579,1361],[1877,1179],[2097,950],[2085,668],[1799,481],[1494,392],[1210,249],[761,149],[355,326],[349,658],[549,897],[647,1094],[811,1340]]
   },
@@ -133,7 +164,7 @@ const ALL_TRACKS = [
   {
     id: 'northpole', env: 'North Pole', name: 'North Pole Sprint',
     tagline: 'Slide across the ice past the penguin pit crew.',
-    difficulty: 1, fx: 'snow',
+    targetTime: 42.75, difficulty: 1, fx: 'snow',
     palette: { bg1: '#D6EEFF', bg2: '#F4FBFF', surface: '#A6DDF7', border: '#2E5B88', curbA: '#2F80C9', curbB: '#FFFFFF', lane: '#FFFFFF', laneStyle: 'dash' },
     points: [[1182,1447],[1588,1384],[1862,1176],[1906,921],[1917,697],[1893,436],[1626,218],[1218,153],[812,216],[538,424],[494,679],[483,903],[507,1164],[774,1382]]
   },
@@ -147,49 +178,49 @@ const ALL_TRACKS = [
   {
     id: 'haunted', env: 'Haunted House', name: 'Haunted Hollow',
     tagline: 'Spooky turns and ghostly overtakes after dark.',
-    difficulty: 2, fx: 'wisps', glow: '#9B7BFF',
+    targetTime: 43.0, difficulty: 2, fx: 'wisps', glow: '#9B7BFF',
     palette: { bg1: '#2B1B47', bg2: '#150F2B', surface: '#6E589B', border: '#0D0919', curbA: '#82F29A', curbB: '#2B1B47', lane: '#BCA9E8', laneStyle: 'dash' },
     points: [[1381,1355],[1774,1301],[2060,1087],[2009,803],[1878,578],[1742,338],[1414,163],[996,175],[722,382],[544,581],[256,796],[308,1093],[689,1235],[1028,1312]]
   },
   {
     id: 'candyland', env: 'Candyland', name: 'Candyland Cruise',
     tagline: 'A sugar-coated circuit with sprinkles on top.',
-    difficulty: 1, fx: 'candy',
+    targetTime: 45.25, difficulty: 1, fx: 'candy',
     palette: { bg1: '#FFB7DA', bg2: '#FFD9EC', surface: '#FFF3F9', border: '#C83E84', curbA: '#FF5FA2', curbB: '#FFFFFF', lane: '#FF92C4', laneStyle: 'sprinkles' },
     points: [[968,1301],[1299,1288],[1683,1294],[2062,1150],[2140,853],[2012,588],[1784,374],[1432,299],[1101,312],[717,306],[338,450],[260,747],[388,1012],[616,1226]]
   },
   {
     id: 'desert', env: 'Desert', name: 'Desert Dash',
     tagline: 'Cactus dodging at high noon in the golden dunes.',
-    difficulty: 2, fx: 'dust',
+    targetTime: 44.0, difficulty: 2, fx: 'dust',
     palette: { bg1: '#F5C36C', bg2: '#E6A147', surface: '#CA8A4C', border: '#74451F', curbA: '#F8E2B4', curbB: '#B36E2D', lane: '#FBE7BE', laneStyle: 'dash' },
     points: [[714,1406],[1157,1324],[1458,1223],[1750,1137],[2111,977],[2175,685],[1893,459],[1621,274],[1252,174],[878,271],[637,455],[520,668],[338,901],[296,1245]]
   },
   {
     id: 'space', env: 'Space Station', name: 'Orbital Station',
     tagline: 'Zero-gravity vibes on a neon-ringed space deck.',
-    difficulty: 3, fx: 'stars', glow: '#31E6FF',
+    targetTime: 40.0, difficulty: 3, fx: 'stars', glow: '#31E6FF',
     palette: { bg1: '#060B2B', bg2: '#111A4A', surface: '#2C3F78', border: '#0B1436', curbA: '#31E6FF', curbB: '#FF4FD8', lane: '#89F2FF', laneStyle: 'dash' },
     points: [[1176,1457],[1572,1369],[1868,1184],[2057,951],[2038,683],[1808,485],[1533,351],[1222,206],[779,155],[420,352],[397,659],[529,894],[608,1107],[793,1348]]
   },
   {
     id: 'arcade', env: 'Arcade', name: 'Arcade Alley',
     tagline: 'High scores, pixel power-ups and pure neon.',
-    difficulty: 3, fx: 'pixels', glow: '#FF2BD6',
+    targetTime: 42.75, difficulty: 3, fx: 'pixels', glow: '#FF2BD6',
     palette: { bg1: '#170A36', bg2: '#290D52', surface: '#1C123D', border: '#0A0620', curbA: '#00F5FF', curbB: '#FF2BD6', lane: '#FFE66D', laneStyle: 'dash' },
     points: [[1287,1434],[1626,1287],[1741,1042],[1974,870],[2204,571],[1965,295],[1500,239],[1130,294],[844,392],[552,510],[237,712],[238,1019],[586,1205],[916,1330]]
   },
   {
     id: 'museum', env: 'Museum', name: 'Museum Mayhem',
     tagline: 'Please do not touch the exhibits. Or the walls.',
-    difficulty: 2, fx: 'sparkles',
+    targetTime: 43.5, difficulty: 2, fx: 'sparkles',
     palette: { bg1: '#F3E9D7', bg2: '#E5D4B7', surface: '#8A2435', border: '#3B151D', curbA: '#D9A441', curbB: '#F8E7C0', lane: '#E8C577', laneStyle: 'diamond' },
     points: [[1408,1291],[1756,1228],[2018,1030],[2167,762],[2080,463],[1700,315],[1316,317],[992,309],[644,372],[382,570],[233,838],[320,1137],[700,1285],[1084,1283]]
   },
   {
     id: 'underwater', env: 'Underwater', name: 'Coral Cove',
     tagline: 'Bubble-powered racing across the ocean floor.',
-    difficulty: 2, fx: 'bubbles',
+    targetTime: 44.0, difficulty: 2, fx: 'bubbles',
     palette: { bg1: '#07405A', bg2: '#0D7680', surface: '#E6D09D', border: '#0A4654', curbA: '#FF7E6B', curbB: '#9BEFE0', lane: '#FFF2C9', laneStyle: 'shells' },
     points: [[1195,1369],[1558,1322],[1965,1223],[2209,964],[2036,672],[1762,497],[1531,333],[1205,233],[835,268],[448,384],[187,635],[354,930],[651,1096],[864,1274]]
   },
@@ -224,14 +255,14 @@ const ALL_TRACKS = [
   {
     id: 'volcano', env: 'Volcano', name: 'Volcano Velocity',
     tagline: 'Race the lava on a road that is definitely too hot.',
-    difficulty: 3, fx: 'embers', glow: '#FF5A1A',
+    targetTime: 41.0, difficulty: 3, fx: 'embers', glow: '#FF5A1A',
     palette: { bg1: '#211415', bg2: '#3E1E18', surface: '#4B3B3D', border: '#150C0D', curbA: '#FF7A18', curbB: '#FFD23F', lane: '#FFB347', laneStyle: 'dash' },
     points: [[1167,1319],[1517,1311],[1921,1230],[2126,976],[1970,703],[1805,498],[1616,264],[1242,140],[844,226],[623,456],[469,661],[278,916],[414,1192],[807,1306]]
   },
   {
     id: 'future', env: 'Future City', name: 'Neon City 2099',
     tagline: 'Sky-high highways through a city that never sleeps.',
-    difficulty: 3, fx: 'stars', glow: '#00F0FF',
+    targetTime: 41.0, difficulty: 3, fx: 'stars', glow: '#00F0FF',
     palette: { bg1: '#050A22', bg2: '#111B49', surface: '#1B233C', border: '#050914', curbA: '#00F0FF', curbB: '#FF3DF2', lane: '#7DF9FF', laneStyle: 'dash' },
     points: [[1237,1464],[1616,1343],[1774,1090],[1860,886],[2036,645],[2009,323],[1607,155],[1170,246],[877,378],[567,481],[313,684],[335,960],[556,1180],[843,1366]]
   }

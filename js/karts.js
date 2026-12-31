@@ -3,8 +3,63 @@ import { TAU, rr, circ, poly, lin, rad, shadow, softGlow, resultsText } from './
 
 const WHEELS = [[15, -13.5, 1], [15, 13.5, 1], [-14.5, -13.5, 0], [-14.5, 13.5, 0]];
 
+function rgbOf(hex) {
+  if (typeof hex !== 'string' || hex[0] !== '#') return [255, 255, 255];
+  let h = hex.slice(1);
+  if (h.length === 3) h = h.split('').map(c => c + c).join('');
+  const n = parseInt(h, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function rgba(hex, a = 1) {
+  const [r, g, b] = rgbOf(hex);
+  return `rgba(${r},${g},${b},${a})`;
+}
+function mix(hex, target, t) {
+  const [r, g, b] = rgbOf(hex);
+  const [r2, g2, b2] = target === '#fff' ? [255, 255, 255] : [0, 0, 0];
+  return `rgb(${Math.round(r + (r2 - r) * t)},${Math.round(g + (g2 - g) * t)},${Math.round(b + (b2 - b) * t)})`;
+}
+const lighten = (hex, t) => mix(hex, '#fff', t);
+const darken = (hex, t) => mix(hex, '#000', t);
+
+// Metallic body paint: bright top rim, saturated mid panel, deep lower reflection.
 function bodyFill(ctx, P) {
-  return lin(ctx, 0, -15, 0, 15, [[0, P.body], [0.55, P.body], [1, P.body2]]);
+  return lin(ctx, 0, -16, 0, 16, [
+    [0, lighten(P.body, 0.52)],
+    [0.14, lighten(P.body, 0.16)],
+    [0.42, P.body],
+    [0.7, P.body2],
+    [0.88, darken(P.body2, 0.18)],
+    [1, lighten(P.body, 0.24)]
+  ]);
+}
+
+// A polished clear-coat sheen laid over each body shell.
+function metalSheen(ctx, P) {
+  ctx.save();
+  const g = ctx.createLinearGradient(-19, -13, 15, 13);
+  g.addColorStop(0, 'rgba(255,255,255,0)');
+  g.addColorStop(0.34, 'rgba(255,255,255,0.05)');
+  g.addColorStop(0.5, 'rgba(255,255,255,0.46)');
+  g.addColorStop(0.62, 'rgba(255,255,255,0.16)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.ellipse(-0.5, -0.5, 20.5, 8.2, -0.26, 0, TAU); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.lineCap = 'round';
+  // Bright top rim + dark lower rim sell the metal curvature.
+  ctx.strokeStyle = 'rgba(255,255,255,0.46)'; ctx.lineWidth = 1.35;
+  ctx.beginPath(); ctx.moveTo(-16.5, -10.4); ctx.quadraticCurveTo(-1, -12.2, 16, -8.3); ctx.stroke();
+  ctx.strokeStyle = 'rgba(8,10,24,0.34)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(-16.5, 10.7); ctx.quadraticCurveTo(-1, 12.3, 16, 8.8); ctx.stroke();
+  // Chrome glints.
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.moveTo(8.5, -7.2); ctx.lineTo(13.5, -8.6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(10.4, -4.6); ctx.lineTo(12.8, -5.2); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.beginPath(); ctx.arc(-11, -8.5, 1.3, 0, TAU); ctx.fill();
+  ctx.restore();
 }
 
 function drawWheels(ctx, opts, wide = false) {
@@ -84,20 +139,35 @@ export function drawKart(ctx, car, x, y, angle, opts = {}) {
   ctx.translate(x, y);
   if (alpha < 1) ctx.globalAlpha = alpha;
 
-  // Coloured underglow.
+  // Neon underglow for every kart, plus a soft body-colour reflection on the road.
   if (P.glow && opts.glow !== false) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = rad(ctx, 0, 0, 2, 42 * sc, [[0, P.glow], [0.45, P.glow], [1, 'rgba(0,0,0,0)']]);
-    ctx.globalAlpha = 0.28 * alpha;
-    ctx.beginPath(); ctx.ellipse(0, 0, 42 * sc, 34 * sc, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = rad(ctx, 0, 2 * sc, 4 * sc, 60 * sc, [
+      [0, rgba(P.glow, 0.72)], [0.34, rgba(P.glow, 0.38)], [0.72, rgba(P.glow, 0.12)], [1, 'rgba(0,0,0,0)']
+    ]);
+    ctx.globalAlpha = 0.92 * alpha;
+    ctx.beginPath(); ctx.ellipse(0, 3 * sc, 51 * sc, 37 * sc, 0, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 0.88 * alpha;
+    ctx.strokeStyle = rgba(P.glow, 0.95); ctx.lineWidth = 3.2 * sc;
+    ctx.shadowColor = P.glow; ctx.shadowBlur = 16 * sc;
+    ctx.beginPath(); ctx.ellipse(0, 2 * sc, 27 * sc, 17 * sc, 0, 0, TAU); ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = lin(ctx, 0, -24 * sc, 0, 24 * sc, [
+      [0, 'rgba(255,255,255,0)'], [0.48, rgba(P.body, 0.23)], [0.72, rgba(P.glow, 0.12)], [1, 'rgba(0,0,0,0)']
+    ]);
+    ctx.globalAlpha = alpha;
+    ctx.beginPath(); ctx.ellipse(5 * sc, 2 * sc, 30 * sc, 19 * sc, 0, 0, TAU); ctx.fill();
     ctx.restore();
   }
 
   if (opts.shadow !== false) {
     ctx.save();
     ctx.rotate(angle);
-    ctx.fillStyle = 'rgba(6,8,20,0.34)';
+    ctx.fillStyle = 'rgba(6,8,20,0.36)';
     ctx.beginPath(); ctx.ellipse(3.5 * sc, 6 * sc, 26 * sc, 16.5 * sc, 0, 0, TAU); ctx.fill();
     ctx.restore();
   }
