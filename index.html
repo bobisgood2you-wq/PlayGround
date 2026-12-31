@@ -1,77 +1,200 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#07100f"><title>Nightshift: Drift Run</title>
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Mono:wght@400;500&display=swap');
-:root{--ink:#07100f;--panel:#101d1b;--panel2:#172522;--mint:#b6ff78;--acid:#d5ff5a;--muted:#89a09a;--white:#f2f4e9;--red:#ff4458;--line:#ffffff20}*{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--ink);color:var(--white);font-family:'Barlow Condensed',sans-serif;overflow:hidden}button{font:inherit;color:inherit;cursor:pointer;border:0}#app{height:100%;position:relative;background:radial-gradient(ellipse at 60% 48%,#172b27 0,#091311 64%,#060b0a 100%);overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.grain{position:absolute;inset:0;pointer-events:none;opacity:.12;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.28'/%3E%3C/svg%3E")}.topbar{position:absolute;z-index:3;top:0;left:0;right:0;height:68px;padding:0 30px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff17;background:linear-gradient(#07100fe8,#07100f88);backdrop-filter:blur(8px)}.brand{font-weight:900;font-size:23px;letter-spacing:1.6px}.brand em{font-style:normal;color:var(--acid)}.brand small{font:10px 'DM Mono';letter-spacing:2px;color:#90a29c;margin-left:10px}.nav{display:flex;gap:8px}.nav button{background:transparent;padding:10px 18px;font-size:15px;font-weight:700;letter-spacing:1px;color:#91a29d;border-bottom:2px solid transparent}.nav button.active,.nav button:hover{color:var(--acid);border-color:var(--acid)}.righttop{font:11px 'DM Mono';letter-spacing:1px;color:#9eafa8}.signal{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mint);margin-right:9px;box-shadow:0 0 12px var(--mint)}
-.screen{position:absolute;inset:68px 0 0;display:none}.screen.active{display:block}.home-layout{height:100%;display:grid;grid-template-columns:minmax(330px,390px) 1fr;gap:26px;padding:24px 30px 26px}.sidepanel{position:relative;z-index:2;display:flex;flex-direction:column;min-height:0}.eyebrow{font:11px 'DM Mono';letter-spacing:2.2px;text-transform:uppercase;color:var(--mint)}h1,h2,h3,p{margin:0}h1{font-size:clamp(48px,6vw,82px);line-height:.83;font-weight:900;letter-spacing:-1px;margin:12px 0 13px}h1 span{color:var(--acid)}.lede{color:#a1b3ac;font-size:17px;line-height:1.25;max-width:330px}.section-title{display:flex;justify-content:space-between;align-items:end;margin:22px 0 10px}.section-title h2{font-size:22px;letter-spacing:.6px}.micro{font:10px 'DM Mono';color:#71847d;letter-spacing:1px}.track-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:auto;padding-right:3px;scrollbar-width:thin;scrollbar-color:#456050 transparent}.track-card{position:relative;text-align:left;background:#13211e;border:1px solid #ffffff18;padding:11px 12px;min-height:68px;transition:.18s;overflow:hidden}.track-card:hover{border-color:#b6ff7880;background:#192a24;transform:translateY(-1px)}.track-card.selected{border-color:var(--acid);box-shadow:inset 3px 0 var(--acid),0 0 18px #d5ff5a18}.track-card.locked{opacity:.42;filter:grayscale(.7)}.track-card strong{display:block;font-size:18px;line-height:1;letter-spacing:.4px}.track-card small{display:block;color:#81958d;font:9px 'DM Mono';margin-top:7px;letter-spacing:.5px}.track-number{position:absolute;right:10px;top:8px;font:10px 'DM Mono';color:#7b8d85}.go-row{display:flex;gap:9px;margin-top:12px}.primary{background:var(--acid);color:#142016;text-transform:uppercase;font-size:18px;font-weight:900;letter-spacing:1px;padding:12px 18px;flex:1;box-shadow:0 5px 25px #d5ff5a22;transition:.15s}.primary:hover{background:#e5ff86;transform:translateY(-1px)}.secondary{background:#1b2b26;color:var(--white);padding:10px 14px;font-weight:800;letter-spacing:1px;border:1px solid #ffffff18}.secondary:hover{border-color:#ffffff55}.preview{position:relative;min-width:0;overflow:hidden;border:1px solid #ffffff1a;background:linear-gradient(135deg,#10201c,#14231f 50%,#0d1916);box-shadow:0 20px 70px #0007}.preview:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0c1712 0%,transparent 35%,transparent 72%,#0c1712aa 100%);z-index:1;pointer-events:none}.preview-label{position:absolute;z-index:2;left:24px;top:21px;font:10px 'DM Mono';letter-spacing:2px;color:#8da19a}.preview-bottom{position:absolute;z-index:2;left:24px;bottom:20px;right:24px;display:flex;justify-content:space-between;align-items:end}.preview-bottom strong{display:block;font-size:34px;line-height:1}.preview-bottom small{font:10px 'DM Mono';color:#8da19a}.badge{padding:7px 10px;border:1px solid #b6ff7855;color:var(--mint);font:10px 'DM Mono';letter-spacing:1px;background:#102019c7}.stats{display:flex;gap:22px;margin-top:12px}.stat{display:flex;flex-direction:column}.stat b{font:16px 'DM Mono';color:var(--white)}.stat small{font:9px 'DM Mono';color:#82958d;letter-spacing:1px;margin-top:3px}
-.game-ui{position:absolute;inset:0;pointer-events:none;z-index:2}.hud-top{position:absolute;top:18px;left:22px;right:22px;display:flex;justify-content:space-between;align-items:flex-start}.hudbox{background:#091311d9;border:1px solid #ffffff24;padding:10px 14px;min-width:130px;backdrop-filter:blur(8px)}.hudbox .label{font:9px 'DM Mono';color:#96aaa2;letter-spacing:1.8px}.hudbox .value{font-size:25px;font-weight:800;line-height:1.1}.hud-group{display:flex;gap:8px}.escape-box{width:242px}.escape-head{display:flex;justify-content:space-between;align-items:center}.escape-head strong{font:11px 'DM Mono';color:#ff7880}.bar{height:7px;background:#ffffff20;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff9947,#ff3d59);box-shadow:0 0 13px #ff4458;transition:width .15s}.phase-note{font:9px 'DM Mono';color:#ff8488;margin-top:5px;letter-spacing:.4px}.speedbox{text-align:right;min-width:108px}.speedbox .value{font:30px 'DM Mono';color:var(--acid)}.speedbox .value small{font-size:10px;color:#9eaea6}.progress-track{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);width:min(440px,52vw);height:7px;background:#ffffff27;border:1px solid #ffffff35}.progress-track i{height:100%;display:block;width:0;background:var(--acid);box-shadow:0 0 15px #d5ff5a;position:relative}.progress-track i:after{content:'';position:absolute;right:-3px;top:-3px;width:5px;height:11px;background:white}.progress-label{position:absolute;bottom:35px;left:50%;transform:translateX(-50%);font:10px 'DM Mono';letter-spacing:2px;color:#d2ddd5;text-shadow:0 2px 6px #000}.controls-hint{position:absolute;left:23px;bottom:22px;font:10px 'DM Mono';color:#bdc9c1;line-height:1.8;text-shadow:0 1px 5px #000}.controls-hint b{color:var(--acid)}.race-title{position:absolute;top:83px;left:25px;text-shadow:0 2px 9px #000}.race-title strong{font-size:25px;letter-spacing:1px}.race-title small{display:block;font:10px 'DM Mono';color:#a7b9b1;letter-spacing:1px}.drift-score{position:absolute;right:24px;top:92px;text-align:right;text-shadow:0 2px 9px #000}.drift-score strong{font:25px 'DM Mono';color:var(--acid)}.drift-score small{display:block;font:9px 'DM Mono';letter-spacing:1px;color:#a6b6ad}.toast{position:absolute;left:50%;top:28%;transform:translate(-50%,-10px);opacity:0;background:#0a1512e8;border:1px solid #b6ff78;padding:13px 22px;color:var(--acid);font:12px 'DM Mono';letter-spacing:1px;transition:.3s;text-align:center}.toast.show{opacity:1;transform:translate(-50%,0)}.touch-controls{position:absolute;bottom:85px;left:18px;right:18px;display:none;justify-content:space-between;pointer-events:auto}.touch-controls button{width:68px;height:68px;border-radius:50%;background:#10201ac7;border:1px solid #b6ff7870;color:var(--acid);font-size:25px;touch-action:none}.touch-right{display:flex;gap:8px}.pause-btn{position:absolute;top:19px;right:19px;pointer-events:auto;width:32px;height:32px;background:#0a1512a8;border:1px solid #ffffff33;font:14px 'DM Mono';color:#d5e0d8}
-.overlay{position:absolute;z-index:5;inset:68px 0 0;display:none;align-items:center;justify-content:center;background:#050b0ad9;backdrop-filter:blur(10px);padding:20px}.overlay.show{display:flex}.modal{width:min(780px,100%);max-height:100%;overflow:auto;background:#111e1b;border:1px solid #ffffff27;padding:25px;box-shadow:0 22px 80px #000b}.modal-head{display:flex;justify-content:space-between;align-items:start;margin-bottom:18px}.modal h2{font-size:39px;line-height:1}.modal p{color:#93a69d;font-size:14px;margin-top:6px}.close{background:transparent;border:1px solid #ffffff38;width:35px;height:35px;font-size:21px}.garage-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.car-art{height:210px;background:radial-gradient(ellipse,#243a31,#101c19 72%);position:relative;overflow:hidden;border:1px solid #ffffff15}.car-art canvas{position:absolute;width:100%;height:100%}.car-info{display:flex;align-items:center;justify-content:space-between;padding:11px 3px}.car-info strong{font-size:23px}.car-info small{display:block;font:9px 'DM Mono';color:#89a097;letter-spacing:1px}.carousel{display:flex;align-items:center;gap:8px}.carousel button{background:#1a2b25;border:1px solid #ffffff25;padding:7px 12px}.upgrade-list{display:flex;flex-direction:column;gap:9px}.upgrade{background:#172722;border:1px solid #ffffff18;padding:12px;display:flex;align-items:center;gap:12px}.upgrade-icon{width:34px;height:34px;background:#24382e;color:var(--acid);display:grid;place-items:center;font-size:20px}.upgrade-main{flex:1}.upgrade-main strong{font-size:17px}.upgrade-main small{display:block;color:#8ea198;font:9px 'DM Mono';margin-top:2px}.upgrade-level{font:10px 'DM Mono';color:var(--mint);white-space:nowrap}.buy{background:#d5ff5a;color:#101812;font:11px 'DM Mono';font-weight:bold;padding:9px 10px;min-width:77px}.buy:disabled{background:#2b3a31;color:#73847b;cursor:default}.hat-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}.hat{background:#192a24;border:1px solid #ffffff24;padding:9px 12px;font-size:13px}.hat.active{border-color:var(--acid);color:var(--acid)}.garage-side{display:flex;flex-direction:column;justify-content:space-between;gap:15px}.coins{font:11px 'DM Mono';color:var(--acid)}.finish-modal{text-align:center;width:min(480px,100%)}.finish-modal .big{font-size:66px;color:var(--acid);line-height:1}.finish-modal h2{font-size:42px;margin:5px}.finish-modal p{font-size:16px;line-height:1.4;margin:8px 0 20px}.finish-actions{display:flex;gap:10px}
-@media(max-width:850px){.topbar{height:58px;padding:0 14px}.brand{font-size:20px}.brand small,.righttop{display:none}.nav button{padding:9px 10px;font-size:13px}.screen{inset:58px 0 0}.home-layout{padding:12px;grid-template-columns:minmax(260px,34%) 1fr;gap:12px}.preview-bottom strong{font-size:27px}.track-list{gap:6px}.track-card{padding:9px;min-height:59px}.track-card strong{font-size:16px}.overlay{inset:58px 0 0}}@media(max-width:620px){.topbar{height:54px}.brand{font-size:17px;letter-spacing:.6px}.nav{gap:1px}.nav button{padding:8px 7px;font-size:11px;letter-spacing:.5px}.screen{inset:54px 0 0}.home-layout{display:flex;flex-direction:column;padding:10px;height:100%;gap:10px}.sidepanel{flex:1;min-height:0}.eyebrow{font-size:9px}h1{font-size:40px;margin:5px 0}.lede{font-size:13px;max-width:none}.section-title{margin:10px 0 6px}.section-title h2{font-size:18px}.track-list{grid-template-columns:repeat(4,1fr);gap:4px;overflow:auto;max-height:31vh}.track-card{min-height:45px;padding:6px}.track-card strong{font-size:14px}.track-card small{font-size:7px;margin-top:4px}.track-number{right:5px;top:4px;font-size:8px}.go-row{margin-top:7px}.primary{padding:8px;font-size:15px}.secondary{padding:8px;font-size:12px}.preview{flex:1;min-height:155px}.preview-label{top:11px;left:12px;font-size:8px}.preview-bottom{left:12px;right:12px;bottom:10px}.preview-bottom strong{font-size:22px}.preview-bottom small{font-size:8px}.stats{gap:12px;margin-top:6px}.stat b{font-size:12px}.stat small{font-size:7px}.badge{font-size:8px;padding:5px}.hud-top{top:8px;left:8px;right:8px}.hud-group{gap:4px}.hudbox{padding:7px 7px;min-width:0}.hud-group:first-child .hudbox{width:76px}.hudbox .label{font-size:7px;letter-spacing:.8px}.hudbox .value{font-size:18px}.escape-box{width:132px}.escape-head strong{font-size:8px}.bar{height:5px;margin-top:5px}.phase-note{font-size:7px}.speedbox{width:68px;min-width:0}.speedbox .value{font-size:22px}.speedbox .value small{font-size:8px}.race-title{top:66px;left:10px}.race-title strong{font-size:19px}.race-title small{font-size:8px}.drift-score{top:68px;right:9px}.drift-score strong{font-size:19px}.drift-score small{font-size:7px}.controls-hint{display:none}.touch-controls{display:flex;bottom:18px;left:12px;right:12px}.touch-controls button{width:54px;height:54px;font-size:20px}.progress-track{bottom:83px;width:58vw}.progress-label{bottom:96px;font-size:8px}.pause-btn{right:8px;top:8px}.overlay{inset:54px 0 0;padding:8px}.modal{padding:15px}.modal h2{font-size:31px}.garage-grid{grid-template-columns:1fr;gap:8px}.car-art{height:135px}.upgrade{padding:8px}.upgrade-icon{width:29px;height:29px}.hat{padding:7px 9px}.finish-modal .big{font-size:50px}.finish-modal h2{font-size:32px}}
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07100f">
+<title>Nightshift: Drift Run</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2307100f'/%3E%3Cpath d='M10 40h44l-6-14H22z' fill='%23d7ff5c'/%3E%3Ccircle cx='20' cy='43' r='6' fill='%2307100f' stroke='%23d7ff5c' stroke-width='3'/%3E%3Ccircle cx='44' cy='43' r='6' fill='%2307100f' stroke='%23d7ff5c' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
 </head>
-<body><div id="app"><canvas id="scene"></canvas><div class="grain"></div>
-<header class="topbar"><div class="brand">NIGHTSHIFT<em> / </em>DRIFT <small>AFTER HOURS DIVISION</small></div><nav class="nav"><button class="active" data-page="play">RACE</button><button data-page="garage">GARAGE</button><button data-page="upgrades">TUNING</button></nav><div class="righttop"><i class="signal"></i>STREET CIRCUIT // LIVE</div></header>
-<section class="screen active" id="home"><div class="home-layout"><div class="sidepanel"><div class="eyebrow">01 — choose your route</div><h1>OWN THE<br><span>NIGHT.</span></h1><p class="lede">Slide through the city. Keep ahead of the lights. Make it to the finish.</p><div class="section-title"><h2>Street circuits</h2><span class="micro" id="track-count">01 / 01 OPEN</span></div><div class="track-list" id="track-list"></div><div class="go-row"><button class="primary" id="start-race">START THE RUN&nbsp; ↗</button><button class="secondary" id="quick-garage">GARAGE</button></div></div><div class="preview"><canvas id="preview-canvas"></canvas><div class="preview-label">NIGHTSHIFT MOTOR CLUB · CITY MAP</div><div class="preview-bottom"><div><strong id="track-name">DOCKSIDE LOOP</strong><small id="track-desc">HARBOR DISTRICT · 3.2 KM · NIGHT</small><div class="stats"><div class="stat"><b id="track-diff">★★☆☆☆</b><small>HEAT</small></div><div class="stat"><b id="track-reward">+250</b><small>CREDITS</small></div><div class="stat"><b>01:30</b><small>BEST LAP</small></div></div></div><span class="badge" id="track-status">READY TO RUN</span></div></div></div></section>
-<section class="screen" id="race"><div class="game-ui"><div class="hud-top"><div class="hud-group"><div class="hudbox"><div class="label">RUN DISTANCE</div><div class="value" id="distance">0%</div></div><div class="hudbox"><div class="label">CASH BANKED</div><div class="value" id="run-cash">$000</div></div></div><div class="hud-group"><div class="hudbox escape-box"><div class="escape-head"><span class="label">POLICE ESCAPE</span><strong id="escape-label">PATROL NEARBY</strong></div><div class="bar"><i id="escape-fill"></i></div><div class="phase-note" id="phase-note">BREAK THEIR LINE OF SIGHT</div></div><div class="hudbox speedbox"><div class="label">SPEED</div><div class="value"><span id="speed">000</span><small> KM/H</small></div></div></div></div><div class="race-title"><strong id="race-track-name">DOCKSIDE LOOP</strong><small id="race-track-loc">HARBOR DISTRICT · NIGHT</small></div><div class="drift-score"><strong id="score">00000</strong><small>DRIFT CREDITS</small></div><div class="progress-label" id="progress-label">KEEP IT CLEAN · FINISH THE RUN</div><div class="progress-track"><i id="progress"></i></div><div class="controls-hint"><b>WASD</b> DRIVE &nbsp; <b>SPACE</b> HAND BRAKE<br>DRIFT THROUGH CORNERS FOR EXTRA CASH</div><button class="pause-btn" id="pause">Ⅱ</button><div class="toast" id="toast"></div><div class="touch-controls"><button data-control="left">↶</button><div class="touch-right"><button data-control="brake">◉</button><button data-control="right">↷</button><button data-control="gas">▲</button></div></div></div></section>
-<div class="overlay" id="garage-overlay"><div class="modal"><div class="modal-head"><div><div class="eyebrow">THE PIT LANE · DRIVER CUSTOMIZATION</div><h2>YOUR MACHINE</h2><p>Build a ride that feels like yours. Changes apply instantly.</p></div><button class="close" data-close>×</button></div><div class="garage-grid"><div><div class="car-art"><canvas id="garage-canvas"></canvas></div><div class="car-info"><div><strong id="car-name">VOLT SPRINT</strong><small id="car-class">TUNER · BALANCED</small></div><div class="carousel"><button id="car-prev">←</button><span class="micro" id="car-index">01 / 12</span><button id="car-next">→</button></div></div></div><div class="garage-side"><div><div class="coins">◈ <span id="garage-cash">250</span> CREDITS</div><div class="section-title"><h2>Pick a hat</h2><span class="micro">ROOF STYLE</span></div><div class="hat-row" id="hat-list"></div></div><div><div class="section-title"><h2>Paint finish</h2></div><div class="hat-row" id="paint-list"></div><p style="font:9px 'DM Mono';color:#788a82;margin-top:12px">12 rides. Every one has its own character.<br>Earn credits on the circuit to unlock more.</p></div></div></div></div></div>
-<div class="overlay" id="upgrade-overlay"><div class="modal"><div class="modal-head"><div><div class="eyebrow">GARAGE · PERFORMANCE SHOP</div><h2>MAKE IT SLIDE.</h2><p>Earn credits in races, then make every run count.</p></div><button class="close" data-close>×</button></div><div class="coins" style="margin-bottom:13px">◈ <span id="upgrade-cash">250</span> CREDITS IN POCKET</div><div class="upgrade-list" id="upgrade-list"></div></div></div>
-<div class="overlay" id="pause-overlay"><div class="modal finish-modal"><div class="eyebrow">PIT STOP · RUN PAUSED</div><h2>TAKE A BREATHER.</h2><p>The city isn't going anywhere. Your getaway is.</p><div class="finish-actions"><button class="primary" id="resume">BACK ON ROAD</button><button class="secondary" id="quit-race">END RUN</button></div></div></div>
-<div class="overlay" id="finish-overlay"><div class="modal finish-modal"><div class="eyebrow" id="finish-eyebrow">CIRCUIT CLEARED</div><div class="big">✦</div><h2 id="finish-title">NICE ESCAPE.</h2><p id="finish-copy">You left the sirens in the rear-view.</p><div class="finish-actions"><button class="primary" id="continue">CLAIM REWARD</button><button class="secondary" id="finish-garage">TUNE UP</button></div></div></div>
+<body>
+<div id="app">
+  <canvas id="game" aria-label="Nightshift drift race"></canvas>
+
+  <header id="topbar">
+    <div class="brand">NIGHTSHIFT<em> / </em>DRIFT <small>AFTER HOURS DIVISION</small></div>
+    <nav class="nav" aria-label="Main menu">
+      <button class="active" data-page="play">RACE</button>
+      <button data-page="garage">GARAGE</button>
+      <button data-page="upgrades">TUNING</button>
+    </nav>
+    <div class="wallet">◈ <b id="wallet-amount">250</b> CREDITS</div>
+  </header>
+
+  <main id="home" class="active">
+    <div class="home-grid">
+      <section class="hero">
+        <div class="hero-kicker"><i></i> Night city / pursuit division</div>
+        <h1>OWN THE<br><span>NIGHT.</span></h1>
+        <p>Slide through the city, build your escape, and outrun the lights all the way to the finish line.</p>
+        <div class="hero-facts">
+          <div><b>24</b><small>CIRCUITS</small></div>
+          <div><b>12</b><small>DRIFT CARS</small></div>
+          <div><b>1</b><small>WAY OUT</small></div>
+        </div>
+        <div class="hero-spacer"></div>
+        <button class="cta" id="start-race">START THE RUN <span>↗</span></button>
+        <div class="hero-actions">
+          <button class="btn-ghost" id="quick-garage">GARAGE</button>
+          <button class="btn-ghost" id="quick-tuning">TUNING</button>
+        </div>
+      </section>
+
+      <section class="panel routes">
+        <div class="panel-head">
+          <div>
+            <div class="eyebrow">01 — Choose your route</div>
+            <h2>Street circuits</h2>
+          </div>
+          <div class="open-pill" id="open-count">01 / 24 OPEN</div>
+        </div>
+        <p class="panel-sub">Finish one run to unlock every circuit in the city.</p>
+        <div class="track-grid" id="track-grid"></div>
+      </section>
+
+      <section class="panel preview">
+        <div class="preview-top">
+          <span>NIGHTSHIFT MOTOR CLUB · CITY MAP</span>
+          <span id="track-status">READY TO RUN</span>
+        </div>
+        <div class="preview-canvas-wrap"><canvas id="preview"></canvas></div>
+        <div class="preview-info">
+          <div class="eyebrow" id="track-area">HARBOR DISTRICT</div>
+          <h2 id="track-name">DOCKSIDE LOOP</h2>
+          <p id="track-desc">Wide harbor sweep with room to swing.</p>
+          <div class="preview-stats">
+            <div><b class="stars" id="track-heat">★☆☆☆☆</b><small>HEAT</small></div>
+            <div><b id="track-reward">+250</b><small>REWARD</small></div>
+            <div><b id="track-length">3.2 KM</b><small>ROUTE</small></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <section id="race" aria-label="Race">
+    <div class="race-hud">
+      <div class="hud-card hud-speed">
+        <span class="hud-label">SPEED</span>
+        <div class="value"><span id="speed">000</span><small> KM/H</small></div>
+      </div>
+      <div class="hud-card hud-escape" id="escape-card">
+        <div class="hud-row"><span class="hud-label">POLICE ESCAPE</span><b id="escape-label">PATROL NEARBY</b></div>
+        <div class="escape-track"><i id="escape-fill"></i></div>
+        <div id="phase-note">DRIVE TO FILL THE ESCAPE BAR</div>
+      </div>
+      <div class="hud-card hud-route">
+        <span class="hud-label">ROUTE</span>
+        <div class="value" id="distance">0%</div>
+        <small id="run-cash">$0</small>
+      </div>
+      <button class="pause-btn" id="pause" aria-label="Pause race">Ⅱ</button>
+    </div>
+    <div class="race-meta">
+      <strong id="race-track-name">DOCKSIDE LOOP</strong>
+      <span id="race-phase-chip">NIGHT RUN</span>
+    </div>
+    <div class="finish-banner" id="finish-banner">ESCAPE COMPLETE · FINISH LINE AHEAD</div>
+    <div class="controls-hint"><b>WASD / ARROWS</b> DRIVE · <b>SPACE</b> DRIFT · <b>P</b> PAUSE<br>DRIFT THROUGH CORNERS FOR EXTRA CREDITS</div>
+    <div class="touch-controls" aria-label="Touch controls">
+      <div class="touch-group">
+        <button class="touch-btn steer" data-action="left" aria-label="Steer left">◀</button>
+        <button class="touch-btn steer" data-action="right" aria-label="Steer right">▶</button>
+      </div>
+      <div class="touch-group">
+        <button class="touch-btn brake" data-action="brake" aria-label="Brake">BRAKE</button>
+        <button class="touch-btn drift" data-action="drift" aria-label="Drift">DRIFT</button>
+        <button class="touch-btn gas" data-action="gas" aria-label="Accelerate">GAS</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="overlay" id="garage-overlay">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <div class="eyebrow">THE PIT LANE · DRIVER CUSTOMIZATION</div>
+          <h2>YOUR MACHINE</h2>
+          <p>Pick a ride, add a roof style and choose a paint finish. Changes apply instantly.</p>
+        </div>
+        <div class="modal-head-right">
+          <div class="coins">◈ <b id="garage-cash">250</b> CREDITS</div>
+          <button class="close" data-close aria-label="Close garage">×</button>
+        </div>
+      </div>
+      <div class="garage-grid">
+        <div>
+          <div class="garage-stage">
+            <canvas id="garage"></canvas>
+            <span class="stage-tag">NIGHTSHIFT MOTOR CLUB</span>
+            <span class="stage-tag right" id="car-index">01 / 12</span>
+          </div>
+          <div class="car-nav">
+            <button id="car-prev" aria-label="Previous car">←</button>
+            <div class="car-title"><strong id="car-name">VOLT SPRINT</strong><small id="car-class">TUNER · BALANCED</small></div>
+            <button id="car-next" aria-label="Next car">→</button>
+          </div>
+          <div class="car-picker" id="car-picker"></div>
+          <div class="car-stats" id="car-stats"></div>
+        </div>
+        <div class="garage-side">
+          <div class="section-title"><h3>Roof style</h3><span class="micro">HATS</span></div>
+          <div class="chip-row" id="hat-list"></div>
+          <div class="section-title"><h3>Paint finish</h3><span class="micro">6 FINISHES</span></div>
+          <div class="chip-row" id="paint-list"></div>
+          <p class="garage-note">12 rides. Six roof styles. Six paint finishes.<br>Every run banks credits for the tuning shop.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="upgrade-overlay">
+    <div class="modal narrow">
+      <div class="modal-head">
+        <div>
+          <div class="eyebrow">GARAGE · PERFORMANCE SHOP</div>
+          <h2>MAKE IT SLIDE.</h2>
+          <p>Spend race credits on permanent upgrades. Every part goes up to level five.</p>
+        </div>
+        <div class="modal-head-right">
+          <div class="coins">◈ <b id="upgrade-cash">250</b> IN POCKET</div>
+          <button class="close" data-close aria-label="Close tuning">×</button>
+        </div>
+      </div>
+      <div class="upgrade-list" id="upgrade-list"></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="pause-overlay">
+    <div class="modal finish-modal">
+      <div class="eyebrow">PIT STOP · RUN PAUSED</div>
+      <div class="finish-icon">Ⅱ</div>
+      <h2>TAKE A BREATHER.</h2>
+      <p>The city isn't going anywhere. Your getaway is.</p>
+      <div class="finish-actions">
+        <button class="cta" id="resume">BACK ON ROAD</button>
+        <button class="btn-ghost" id="quit-race">END RUN</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="finish-overlay">
+    <div class="modal finish-modal">
+      <div class="eyebrow" id="finish-eyebrow">CIRCUIT CLEARED</div>
+      <div class="finish-icon">✦</div>
+      <h2 id="finish-title">NICE ESCAPE.</h2>
+      <p id="finish-copy">You left the sirens in the rear-view.</p>
+      <div class="finish-reward" id="finish-reward">+250 CREDITS</div>
+      <div class="finish-actions">
+        <button class="cta" id="continue-race">CLAIM REWARD</button>
+        <button class="btn-ghost" id="finish-garage">TUNE UP</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" role="status"></div>
 </div>
-<script>
-(()=>{'use strict';
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];const canvas=$('#scene'),ctx=canvas.getContext('2d');const preview=$('#preview-canvas'),pctx=preview.getContext('2d'), garageCanvas=$('#garage-canvas'),gctx=garageCanvas.getContext('2d');
-const names=['Dockside Loop','Neon Mile','Old Town Run','Riverside Cut','Market Circuit','Skyway Rush','Foundry 88','Rainline','Garden District','Redline Pass','Tunnel Vision','Midnight Oil','Sunset Strip','Blacktop Bay','Switchback','Iron Quarter','Ghost Town','Crosswind','Highrise','Salt Flats','Eastbound','Night Market','Dead End Derby','Last Light'];const areas=['Harbor District','Neon Quarter','Old City','Riverside','Market Row','Skyway','Foundry Ward','Rainline','Garden District','Redline Pass','Tunnel District','Oilworks','Sunset Strip','Blacktop Bay','Switchback Hills','Iron Quarter','Ghost Town','Crosswind','Highrise','Salt Flats','Eastbound','Night Market','Dead End','Last Light'];const desc=['Wide harbor sweep with room to swing','Bright signs, tight corners','Broken pavement and short straights','A fast cut beside the water','Crowded lanes and sharp exits','High speed above the skyline','Industrial corners, heavy grip','Wet asphalt, low visibility','Long bends through the park','A high-heat pursuit route','The tunnel never stays quiet','Smoky streets and long slides','A smooth run beneath the signs','Open bends beside the docks','Elevation and quick direction changes','Tight gaps, unforgiving walls','Empty blocks, no easy exits','Windy roads with blind turns','A vertical city sprint','Flat roads, nowhere to hide','Fast lanes heading east','A maze of side streets','The toughest chase in town','One final run before dawn'];const difficulties=['EASY','EASY','EASY','MEDIUM','MEDIUM','MEDIUM','MEDIUM','MEDIUM','MEDIUM','HARD','HARD','HARD','MEDIUM','MEDIUM','HARD','HARD','HARD','HARD','HARD','MEDIUM','HARD','HARD','EXTREME','EXTREME'];
-const cars=[['VOLT SPRINT','#b8ed66','TUNER · BALANCED'],['KITSUNE GT','#ee725d','JDM · AGILE'],['NIGHTJAR R','#70b8ec','COUPE · PRECISE'],['DUST DEVIL','#e8a34c','RALLY · GRIPPY'],['CHROME WIDOW','#d6dbe0','MUSCLE · HEAVY'],['SILK ROAD','#b77bdd','SPORT · SMOOTH'],['BOLT CUTTER','#62d5c1','COMPACT · QUICK'],['PHANTOM S','#6572ab','GT · STABLE'],['PAPER TIGER','#ed6685','TUNER · SNAPPY'],['BLACK ICE','#6faaa0','DRIFTER · LOOSE'],['RED COMET','#ea554b','SUPERCAR · FAST'],['LAST CALL','#d8c272','CLASSIC · ICONIC']];const hats=[['None',''],['Beanie','beanie'],['Crown','crown'],['Cowboy','cowboy'],['Party','party'],['Cap','cap']];const paints=['#b8ed66','#ff695e','#64b9ee','#c180e9','#f6bb54','#ecebe0'];const upgrades=[['ENGINE','▲','+TOP SPEED','speed',120],['TIRES','◎','+ROAD GRIP','grip',100],['NITRO','ϟ','+DRIFT BOOST','boost',150],['SUSPENSION','⌁','+HANDLING','handling',130]];
-let state={page:'home',track:0,car:0,paint:0,hat:0,cash:250,wins:0,unlocked:1,carUnlocked:1,upgrade:{speed:0,grip:0,boost:0,handling:0},running:false,paused:false,phase:'racing',progress:0,escape:0,speed:0,score:0,runCash:0,drift:0,carX:0,carY:0,carAngle:0,velocity:0,steer:0,copDist:.36,finishTimer:0,toastTimer:0, keys:{},touch:{}};
-try{let saved=JSON.parse(localStorage.getItem('nightshift-save'));if(saved)state={...state,...saved,keys:{},touch:{},running:false,paused:false}}catch(e){}
-function save(){localStorage.setItem('nightshift-save',JSON.stringify({track:state.track,car:state.car,paint:state.paint,hat:state.hat,cash:state.cash,wins:state.wins,unlocked:state.unlocked,carUnlocked:state.carUnlocked,upgrade:state.upgrade}))}
-function rand(n){return Math.abs(Math.sin(n*127.1+31.7)*43758.5453)%1}function trackPoints(seed=state.track,count=220){let out=[],a=0;for(let i=0;i<count;i++){a=i/count*Math.PI*2;let wob=1+Math.sin(a*3+seed)*.10+Math.cos(a*5+seed*.7)*.055;out.push({x:Math.cos(a)*wob*430,y:Math.sin(a)*wob*285})}return out}
-function fitCanvases(){for(const c of [canvas,preview,garageCanvas]){let r=c.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);c.width=Math.max(1,Math.floor(r.width*d));c.height=Math.max(1,Math.floor(r.height*d));let cctx=c.getContext('2d');cctx.setTransform(d,0,0,d,0,0)} }
-function drawRoad(c,x,y,w,h,track=state.track,previewMode=false){let pts=trackPoints(track,220),scale=Math.min(w/1800,h/1500);c.save();c.translate(x+w/2,y+h/2);c.scale(scale,scale);c.lineJoin='round';c.lineCap='round';let path=()=>{c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.closePath()};
-// textured night ground
-c.fillStyle='#13211c';c.fillRect(-w/scale,-h/scale,w*2/scale,h*2/scale);c.strokeStyle='#263a2e';c.lineWidth=900;path();c.stroke();c.strokeStyle='#435248';c.lineWidth=580;path();c.stroke();c.strokeStyle='#1a2622';c.lineWidth=526;path();c.stroke();c.strokeStyle='#dbd6a8';c.lineWidth=7;path();c.stroke();c.strokeStyle='#748277';c.lineWidth=3;path();c.stroke();c.setLineDash([22,22]);c.strokeStyle='#a5a58b';c.lineWidth=4;path();c.stroke();c.setLineDash([]);
-// city blocks / lamps
-for(let i=0;i<34;i++){let p=pts[Math.floor(i/34*pts.length)],a=Math.atan2(p.y,p.x),side=i%2?1:-1;let bx=p.x+Math.cos(a+Math.PI/2)*side*(360+rand(i+track*41)*150),by=p.y+Math.sin(a+Math.PI/2)*side*(360+rand(i+track*41)*150),sz=22+rand(i+track)*50;c.fillStyle=i%4===0?'#34483a':'#26372f';c.fillRect(bx-sz/2,by-sz/2,sz,sz*.7);c.fillStyle=i%3===0?'#cfbd69':'#b4d783';c.globalAlpha=.35;c.fillRect(bx-sz/2+4,by-sz/2+4,4,4);c.globalAlpha=1}
-// road chevrons around circuit
-for(let i=0;i<pts.length;i+=18){let p=pts[i],n=pts[(i+1)%pts.length],a=Math.atan2(n.y-p.y,n.x-p.x);c.save();c.translate(p.x,p.y);c.rotate(a);c.fillStyle='#f0ecbd';c.globalAlpha=.5;c.beginPath();c.moveTo(6,0);c.lineTo(-5,-6);c.lineTo(-2,0);c.lineTo(-5,6);c.closePath();c.fill();c.restore()}
-if(!previewMode){let p=pts[Math.floor(state.progress*pts.length)%pts.length],n=pts[(Math.floor(state.progress*pts.length)+1)%pts.length],a=Math.atan2(n.y-p.y,n.x-p.x);let offset=state.carX*200;c.save();c.translate(p.x+Math.cos(a+Math.PI/2)*offset,p.y+Math.sin(a+Math.PI/2)*offset);c.rotate(a);drawCar(c,0,0,1.05,state.car,!!state.hat,true);c.restore();let cp=pts[Math.floor(((state.progress-state.copDist+1)%1)*pts.length)],cn=pts[(Math.floor(((state.progress-state.copDist+1)%1)*pts.length)+1)%pts.length],ca=Math.atan2(cn.y-cp.y,cn.x-cp.x);c.save();c.translate(cp.x,cp.y);c.rotate(ca);drawPolice(c,0,0,1.02);c.restore()}
-c.restore()}
-function drawCar(c,x,y,s,index=state.car,hat=!!state.hat,detail=false){let color=paints[state.paint%paints.length]||cars[index][1];if(state.paint===0)color=cars[index][1];c.save();c.translate(x,y);c.scale(s,s);c.fillStyle='#02050599';c.beginPath();c.ellipse(2,7,24,43,0,0,Math.PI*2);c.fill();c.fillStyle='#101412';c.fillRect(-25,-26,8,18);c.fillRect(17,-26,8,18);c.fillRect(-25,13,8,18);c.fillRect(17,13,8,18);c.fillStyle=color;c.beginPath();c.moveTo(-17,-34);c.quadraticCurveTo(-19,-42,-11,-44);c.lineTo(11,-44);c.quadraticCurveTo(19,-42,17,-34);c.lineTo(20,25);c.quadraticCurveTo(19,38,12,40);c.lineTo(-12,40);c.quadraticCurveTo(-19,38,-20,25);c.closePath();c.fill();c.strokeStyle='#ffffff88';c.lineWidth=1.5;c.stroke();c.fillStyle='#182a2b';c.beginPath();c.moveTo(-13,-28);c.lineTo(13,-28);c.lineTo(11,-10);c.lineTo(-11,-10);c.closePath();c.fill();c.fillStyle='#233a3b';c.beginPath();c.moveTo(-11,9);c.lineTo(11,9);c.lineTo(13,25);c.lineTo(-13,25);c.closePath();c.fill();c.fillStyle='#e7e9d2';c.shadowColor='#fff5bd';c.shadowBlur=detail?22:14;c.fillRect(-15,-42,8,4);c.fillRect(7,-42,8,4);c.shadowBlur=0;c.fillStyle='#ff3947';c.shadowColor='#ff334b';c.shadowBlur=10;c.fillRect(-15,36,8,3);c.fillRect(7,36,8,3);c.shadowBlur=0;c.fillStyle='#ffffff77';c.fillRect(-3,-34,6,6);if(hat){drawHat(c,state.hat,-9,-18)}c.restore()}
-function drawHat(c,type,x,y){c.save();c.translate(x,y);c.fillStyle='#161918';c.strokeStyle='#d5ff5a';c.lineWidth=1.3;if(type===1){c.fillStyle='#e54e55';c.beginPath();c.arc(0,0,7,Math.PI,0);c.lineTo(7,2);c.lineTo(-7,2);c.fill()}else if(type===2){c.fillStyle='#e5c34c';c.beginPath();c.moveTo(-7,2);c.lineTo(-6,-3);c.lineTo(-3,-1);c.lineTo(0,-7);c.lineTo(3,-1);c.lineTo(6,-3);c.lineTo(7,2);c.closePath();c.fill()}else if(type===3){c.fillStyle='#a66a39';c.beginPath();c.ellipse(0,0,10,3,0,0,Math.PI*2);c.fill();c.fillRect(-5,-4,10,5)}else if(type===4){c.fillStyle='#ec67d6';c.beginPath();c.arc(0,0,6,0,Math.PI*2);c.fill();for(let i=0;i<5;i++){let a=i*6.28/5;c.fillStyle=['#ffe65c','#60dbb8','#ff6477'][i%3];c.beginPath();c.arc(Math.cos(a)*9,Math.sin(a)*7,2,0,7);c.fill()}}else if(type===5){c.fillStyle='#4479e7';c.beginPath();c.arc(0,-1,6,Math.PI,0);c.fill();c.fillRect(-7,-1,14,2);c.fillRect(2,0,8,2)}c.restore()}
-function drawPolice(c,x,y,s){let t=performance.now()/1000;c.save();c.translate(x,y);c.scale(s,s);c.fillStyle='#020505aa';c.beginPath();c.ellipse(2,7,27,47,0,0,7);c.fill();c.fillStyle='#101414';c.fillRect(-27,-27,9,20);c.fillRect(18,-27,9,20);c.fillRect(-27,13,9,20);c.fillRect(18,13,9,20);c.fillStyle='#dce0db';c.beginPath();c.moveTo(-19,-35);c.quadraticCurveTo(-19,-44,-10,-45);c.lineTo(10,-45);c.quadraticCurveTo(19,-43,19,-34);c.lineTo(21,27);c.quadraticCurveTo(19,41,12,42);c.lineTo(-12,42);c.quadraticCurveTo(-19,40,-21,27);c.closePath();c.fill();c.strokeStyle='#ffffff';c.lineWidth=1.5;c.stroke();c.fillStyle='#12191a';c.fillRect(-19,-17,38,29);c.fillStyle='#283537';c.fillRect(-12,-27,24,12);c.fillRect(-12,14,24,10);c.fillStyle='#15191a';c.fillRect(-21,-3,42,7);c.fillStyle='#ff334c';c.shadowColor='#ff163d';c.shadowBlur=14+Math.sin(t*7)*7;c.beginPath();c.ellipse(-22,0,5,8,0,0,7);c.ellipse(22,0,5,8,0,0,7);c.fill();c.shadowBlur=0;c.fillStyle='#fff8d5';c.shadowColor='#fff2b0';c.shadowBlur=25+Math.sin(t*5)*12;c.fillRect(-16,-43,10,5);c.fillRect(6,-43,10,5);c.shadowBlur=0;c.fillStyle=Math.sin(t*9)>0?'#ff253e':'#ffb434';c.shadowColor=c.fillStyle;c.shadowBlur=15;c.fillRect(-12,-39,8,3);c.fillRect(4,-39,8,3);c.shadowBlur=0;c.fillStyle='#ff364a';c.shadowColor='#ff334a';c.shadowBlur=14;c.fillRect(-14,38,8,3);c.fillRect(6,38,8,3);c.shadowBlur=0;c.fillStyle='#ddd';c.font='bold 5px monospace';c.textAlign='center';c.fillText('POLICE',0,3);c.restore()}
-function renderTrackList(){let list=$('#track-list');list.innerHTML='';for(let i=0;i<24;i++){let b=document.createElement('button');b.className='track-card'+(i===state.track?' selected':'')+(i>=state.unlocked?' locked':'');b.innerHTML=`<span class="track-number">${String(i+1).padStart(2,'0')}</span><strong>${names[i]}</strong><small>${i<state.unlocked?difficulties[i]+' · '+areas[i].toUpperCase():'🔒 FINISH A RUN'}</small>`;b.onclick=()=>{if(i>=state.unlocked){toast('FINISH YOUR FIRST RUN TO UNLOCK ALL CIRCUITS');return}state.track=i;renderTrackList();updateTrackDetails();drawPreview()};list.appendChild(b)}$('#track-count').textContent=String(state.unlocked).padStart(2,'0')+' / 24 OPEN'}
-function updateTrackDetails(){$('#track-name').textContent=names[state.track].toUpperCase();$('#track-desc').textContent=areas[state.track].toUpperCase()+' · 3.2 KM · NIGHT';$('#track-diff').textContent='★'.repeat(Math.min(5,1+Math.floor(state.track/5)))+'☆'.repeat(4-Math.min(4,Math.floor(state.track/5)));$('#track-reward').textContent='+'+(250+state.track*50);$('#track-status').textContent=state.track<state.unlocked?'READY TO RUN':'LOCKED';$('#race-track-name').textContent=names[state.track].toUpperCase();$('#race-track-loc').textContent=areas[state.track].toUpperCase()+' · NIGHT'}
-function drawPreview(){let r=preview.getBoundingClientRect();pctx.clearRect(0,0,r.width,r.height);drawRoad(pctx,0,0,r.width,r.height,state.track,true);pctx.save();pctx.translate(r.width*.52,r.height*.5);pctx.rotate(-.25);drawCar(pctx,95,10,1.25,state.car,!!state.hat,true);pctx.restore();for(let i=0;i<8;i++){let px=(i*91+40)%r.width,py=(i*57+25)%r.height;pctx.fillStyle='rgba(225,255,194,.5)';pctx.beginPath();pctx.arc(px,py,1+rand(i)*1.3,0,7);pctx.fill()}}
-function drawGarage(){let r=garageCanvas.getBoundingClientRect();gctx.clearRect(0,0,r.width,r.height);let grad=gctx.createRadialGradient(r.width*.5,r.height*.58,8,r.width*.5,r.height*.58,r.width*.7);grad.addColorStop(0,'#2d4738');grad.addColorStop(1,'#0c1714');gctx.fillStyle=grad;gctx.fillRect(0,0,r.width,r.height);gctx.strokeStyle='#e2ffc422';gctx.lineWidth=1;for(let i=0;i<8;i++){gctx.beginPath();gctx.moveTo(i*r.width/7,0);gctx.lineTo(i*r.width/7,r.height);gctx.stroke()}gctx.save();gctx.translate(r.width*.5,r.height*.53);gctx.rotate(-.3);drawCar(gctx,0,0,2.1,state.car,!!state.hat,true);gctx.restore();$('#car-name').textContent=cars[state.car][0];$('#car-class').textContent=cars[state.car][2];$('#car-index').textContent=String(state.car+1).padStart(2,'0')+' / 12';$('#garage-cash').textContent=state.cash}
-function renderHats(){let h=$('#hat-list');h.innerHTML='';hats.forEach((v,i)=>{let b=document.createElement('button');b.className='hat'+(state.hat===i?' active':'');b.textContent=v[0];b.onclick=()=>{state.hat=i;save();renderHats();drawGarage();drawPreview()};h.appendChild(b)});let p=$('#paint-list');p.innerHTML='';paints.forEach((v,i)=>{let b=document.createElement('button');b.className='hat'+(state.paint===i?' active':'');b.innerHTML=`<span style="display:inline-block;width:12px;height:12px;background:${v};vertical-align:-2px;margin-right:5px;border-radius:50%"></span>${['LIME','EMBER','ICE','VIOLET','GOLD','PEARL'][i]}`;b.onclick=()=>{state.paint=i;save();renderHats();drawGarage();drawPreview()};p.appendChild(b)})}
-function renderUpgrades(){let list=$('#upgrade-list');list.innerHTML='';$('#upgrade-cash').textContent=state.cash;for(let u of upgrades){let level=state.upgrade[u[3]]||0,price=u[4]*(level+1),b=document.createElement('button');b.className='buy';b.textContent=level>=5?'MAX':price+' ◈';b.disabled=level>=5||state.cash<price;b.onclick=()=>{if(state.cash>=price&&level<5){state.cash-=price;state.upgrade[u[3]]=level+1;save();renderUpgrades();drawGarage();toast(u[0]+' UPGRADED · LEVEL '+(level+1))}};let d=document.createElement('div');d.className='upgrade';d.innerHTML=`<div class="upgrade-icon">${u[1]}</div><div class="upgrade-main"><strong>${u[0]}</strong><small>${u[2]} · ${level>=5?'FULLY TUNED':'PERFORMANCE LEVEL '+(level+1)}</small></div><div class="upgrade-level">${'◆'.repeat(level)}${'◇'.repeat(5-level)}</div>`;d.appendChild(b);list.appendChild(d)}}
-function setPage(page){state.page=page;$$('.screen').forEach(s=>s.classList.remove('active'));$$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page==='garage')$('#garage-overlay').classList.add('show');else if(page==='upgrades')$('#upgrade-overlay').classList.add('show');else{$('#garage-overlay').classList.remove('show');$('#upgrade-overlay').classList.remove('show');$('#home').classList.add('active')}}
-function toast(msg){let t=$('#toast');t.textContent=msg;t.classList.add('show');state.toastTimer=2.2}
-function beginRace(){state.running=true;state.paused=false;state.phase='racing';state.progress=0;state.escape=0;state.speed=0;state.velocity=0;state.carX=0;state.carY=0;state.score=0;state.runCash=0;state.drift=0;state.copDist=.32;state.finishTimer=0;$('#home').classList.remove('active');$('#race').classList.add('active');$('#pause-overlay').classList.remove('show');$('#finish-overlay').classList.remove('show');updateTrackDetails()}
-function endRace(win){state.running=false;state.paused=false;$('#race').classList.remove('active');$('#finish-overlay').classList.add('show');if(win){let reward=250+state.track*50+Math.floor(state.score/100);state.cash+=reward;state.wins++;if(state.wins>=1)state.unlocked=24;state.carUnlocked=Math.min(12,1+Math.floor(state.wins/2));$('#finish-eyebrow').textContent=state.escape>=100?'CLEAN GETAWAY':'CIRCUIT CLEARED';$('#finish-title').textContent=state.escape>=100?'NICE ESCAPE.':'CIRCUIT CLEARED.';$('#finish-copy').textContent=`You banked ${reward} credits and ${state.score.toLocaleString()} drift credits. ${state.wins===1?'All 24 circuits are now open.':''}`;$('#continue').textContent='CLAIM '+reward+' CREDITS';$('#continue').onclick=()=>{save();$('#finish-overlay').classList.remove('show');$('#home').classList.add('active');renderTrackList();drawPreview();$('#continue').onclick=null};}else{$('#finish-eyebrow').textContent='RUN ABORTED';$('#finish-title').textContent='BACK TO THE GARAGE.';$('#finish-copy').textContent='A little more speed, a little less heat. You know the drill.';$('#continue').textContent='RETURN TO ROUTE';$('#continue').onclick=()=>{$('#finish-overlay').classList.remove('show');$('#home').classList.add('active');$('#continue').onclick=null}}save()}
-function resize(){fitCanvases();drawPreview();drawGarage()};window.addEventListener('resize',resize);
-$$('.nav button').forEach(b=>b.onclick=()=>setPage(b.dataset.page));$('#quick-garage').onclick=()=>setPage('garage');$('#start-race').onclick=beginRace;$('#car-prev').onclick=()=>{state.car=(state.car+11)%12;save();drawGarage();drawPreview()};$('#car-next').onclick=()=>{state.car=(state.car+1)%12;save();drawGarage();drawPreview()};$('#pause').onclick=()=>{if(state.running){state.paused=true;$('#pause-overlay').classList.add('show')}};$('#resume').onclick=()=>{state.paused=false;$('#pause-overlay').classList.remove('show')};$('#quit-race').onclick=()=>endRace(false);$('#finish-garage').onclick=()=>{$('#finish-overlay').classList.remove('show');$('#race').classList.remove('active');$('#home').classList.add('active');setPage('garage')};$$('[data-close]').forEach(b=>b.onclick=()=>{$$('.overlay').forEach(o=>o.classList.remove('show'));$('#home').classList.add('active')});
-window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();state.keys[k]=true;if(k==='escape'&&state.running&&!state.paused){state.paused=true;$('#pause-overlay').classList.add('show')}});window.addEventListener('keyup',e=>{state.keys[e.key.toLowerCase()]=false});$$('.touch-controls button').forEach(b=>{let key=b.dataset.control;let down=e=>{e.preventDefault();state.touch[key]=true},up=e=>{e.preventDefault();state.touch[key]=false};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up)});
-function input(name){let k=state.keys;return name==='gas'?!!(k.w||k.arrowup||state.touch.gas):name==='brake'?!!(k.s||k[' ']||state.touch.brake):name==='left'?!!(k.a||k.arrowleft||state.touch.left):!!(k.d||k.arrowright||state.touch.right)}
-function drawScene(dt){let r=canvas.getBoundingClientRect(),w=r.width,h=r.height;ctx.clearRect(0,0,w,h);let bg=ctx.createRadialGradient(w*.52,h*.5,20,w*.5,h*.5,Math.max(w,h)*.8);bg.addColorStop(0,'#1b3026');bg.addColorStop(.55,'#13221d');bg.addColorStop(1,'#08110f');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
-// distant city grid
-ctx.save();ctx.globalAlpha=.22;ctx.strokeStyle='#9bb49a';ctx.lineWidth=1;let spacing=45;for(let x=(w/2%spacing);x<w;x+=spacing){ctx.beginPath();ctx.moveTo(x,68);ctx.lineTo(x,h);ctx.stroke()}for(let y=(h/2%spacing);y<h;y+=spacing){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}ctx.restore();
-// Keep the menu atmospheric; bring the full circuit in only for live gameplay.
-if($('#race').classList.contains('active')){ctx.save();ctx.globalAlpha=.16;drawRoad(ctx,0,65,w,h-65,state.track,true);ctx.restore();drawRoad(ctx,0,65,w,h-65,state.track,false)}else{for(let i=0;i<42;i++){let px=rand(i+8)*w,py=rand(i+83)*h;ctx.fillStyle=i%8===0?'#d5ff5a55':'#a9c5a122';ctx.beginPath();ctx.arc(px,py,i%8===0?2:1,0,7);ctx.fill()}}
-// skid trails behind player
-let driftAmt=state.drift;if($('#race').classList.contains('active')&&driftAmt>.1){let pts=trackPoints(state.track),idx=Math.floor(state.progress*pts.length)%pts.length,p=pts[idx],n=pts[(idx+1)%pts.length],a=Math.atan2(n.y-p.y,n.x-p.x),scale=Math.min(w/1800,(h-65)/1500);ctx.save();ctx.translate(w/2,h/2+32);ctx.scale(scale,scale);ctx.translate(p.x+Math.cos(a+Math.PI/2)*state.carX*200,p.y+Math.sin(a+Math.PI/2)*state.carX*200);ctx.rotate(a);ctx.strokeStyle=`rgba(220,240,214,${Math.min(.24,driftAmt*.04)})`;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-13,50);ctx.lineTo(-14,78);ctx.moveTo(13,50);ctx.lineTo(14,78);ctx.stroke();ctx.restore()}
-// vignette overlay
-let vg=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.28,w/2,h/2,Math.max(w,h)*.72);vg.addColorStop(0,'transparent');vg.addColorStop(1,'#030807b8');ctx.fillStyle=vg;ctx.fillRect(0,0,w,h);
-$('#distance').textContent=Math.floor(state.progress*100)+'%';$('#run-cash').textContent='$'+String(state.runCash).padStart(3,'0');$('#speed').textContent=String(Math.round(state.speed)).padStart(3,'0');$('#score').textContent=String(Math.floor(state.score)).padStart(5,'0');$('#escape-fill').style.width=Math.min(100,state.escape)+'%';$('#escape-label').textContent=state.escape>78?'UNITS CLOSING IN':state.escape>45?'PURSUIT ACTIVE':'PATROL NEARBY';$('#phase-note').textContent=state.phase==='finish'?'ESCAPE LOCKED · DRIVE TO THE FINISH':'BREAK THEIR LINE OF SIGHT';$('#phase-note').style.color=state.phase==='finish'?'#d5ff5a':'';$('#progress').style.width=Math.min(100,state.progress*100)+'%';$('#progress-label').textContent=state.phase==='finish'?'THE EXIT IS AHEAD · HOLD YOUR LINE':'KEEP IT CLEAN · FINISH THE RUN';if(state.phase==='finish')$('#progress-label').style.color='#d5ff5a';else $('#progress-label').style.color=''}
-let last=performance.now();function frame(now){let dt=Math.min(.05,(now-last)/1000);last=now;if(state.toastTimer>0){state.toastTimer-=dt;if(state.toastTimer<=0)$('#toast').classList.remove('show')}if(state.running&&!state.paused){let gas=input('gas'),brake=input('brake'),left=input('left'),right=input('right'),steer=(right?1:0)-(left?1:0);let tune=state.upgrade||{},max=165+(tune.speed||0)*13;let accel=gas?92:state.phase==='finish'?36:-28;if(brake)accel=-120;state.speed=Math.max(0,Math.min(max,state.speed+accel*dt));if(state.speed<10&&state.phase!=='finish')state.escape=Math.min(100,state.escape+dt*.22);let hand=input('brake'),turnFactor=(.25+state.speed/160)*(.55+(tune.handling||0)*.08);state.steer+=(steer*turnFactor-state.steer)*Math.min(1,dt*4);state.carAngle+=state.steer*dt*(.8+state.speed/110);state.carX=Math.max(-1.25,Math.min(1.25,state.carX+state.steer*dt*(hand?1.9:.82)));state.carX*=Math.max(0,1-dt*(hand?.12:.29+(tune.grip||0)*.045));let skidding=hand&&Math.abs(state.steer)>.08||Math.abs(state.carX)>.34&&state.speed>50;state.drift=skidding?Math.min(1,state.drift+dt*2):Math.max(0,state.drift-dt*1.1);if(skidding){let points=(12+state.speed*.12)*(1+(tune.boost||0)*.14)*dt;state.score+=points;state.runCash+=Math.floor(points/12);state.escape=Math.max(0,state.escape-dt*.24)}else state.escape=Math.min(100,state.escape+dt*(.7+state.speed/210));state.progress+=state.speed*.000083*dt;
-if(state.escape>=100&&state.phase==='racing'){state.phase='finish';toast('ESCAPE BAR FULL · EXIT AHEAD, DRIVE IT HOME')}
-if(state.phase==='finish'){state.speed=Math.max(state.speed,100);state.progress+=.003*dt;if(state.progress>=1){state.progress=1;state.finishTimer+=dt;if(state.finishTimer>1.3)endRace(true)}}else if(state.progress>=.96){state.progress=.96;state.speed=Math.max(0,state.speed-16*dt);toast('THE FINISH IS CLOSE · SHAKE THE PURSUIT');state.phase='finish';state.escape=100}
-state.copDist=Math.max(.035,.32-state.escape*.0012);if(state.escape>=100&&state.phase==='racing')state.phase='finish';}
-drawScene(dt);requestAnimationFrame(frame)}
-function init(){renderTrackList();updateTrackDetails();renderHats();renderUpgrades();resize();if(!state.wins){$('#track-count').textContent='01 / 24 OPEN'}requestAnimationFrame(frame)}init();
-})();
-</script></body></html>
+<script src="game.js"></script>
+</body>
+</html>
