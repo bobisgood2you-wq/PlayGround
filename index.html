@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1545">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="description" content="Turbo Town — a fast, colourful top-down kart racing game with 12 circuits, power-ups, a garage and a shop.">
+  <title>Turbo Town — Top-Down Kart Racing</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏁</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================== MENU SHELL ===================== -->
+  <div id="shell" class="shell">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">🏁</span>
+        <div class="brand-text">
+          <h1>Turbo Town</h1>
+          <span>Kart Racing</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="sound-btn" class="icon-btn" aria-label="Toggle sound" title="Sound">🔊</button>
+        <div class="coin-pill" title="Your coins"><span class="coin-ic" aria-hidden="true">🪙</span><b class="coin-count">300</b></div>
+      </div>
+    </header>
+
+    <main id="screens" class="screens">
+
+      <!-- ---------- HOME ---------- -->
+      <section id="screen-home" class="screen active">
+        <div class="hero-card">
+          <div class="hero-glow"></div>
+          <div class="hero-copy">
+            <div class="eyebrow">Ready to race</div>
+            <h2 id="home-car-name">Bolt Buggy</h2>
+            <p id="home-car-tagline">The cheerful all-rounder.</p>
+          </div>
+          <canvas id="home-car-preview" aria-label="Your current kart"></canvas>
+          <div class="hero-actions">
+            <button id="btn-quick-race" class="btn btn-primary btn-xl">🏁 Start Racing</button>
+            <button id="btn-go-garage" class="btn btn-hero-soft">Garage</button>
+          </div>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-card"><b id="home-progress">0/12</b><span>Tracks cleared</span></div>
+          <div class="stat-card"><b id="home-wins">0</b><span>Race wins</span></div>
+          <div class="stat-card"><b id="home-cars">3/10</b><span>Cars owned</span></div>
+        </div>
+
+        <div class="section-head">
+          <h3>Featured Circuits</h3>
+          <button id="btn-all-tracks" class="link-btn">See all →</button>
+        </div>
+        <div id="home-tracks" class="hscroll"></div>
+
+        <div class="section-head"><h3>Power-Up Boxes</h3></div>
+        <div id="home-items" class="item-grid"></div>
+      </section>
+
+      <!-- ---------- TRACKS ---------- -->
+      <section id="screen-tracks" class="screen">
+        <div class="screen-head">
+          <div>
+            <h2>Race Tracks</h2>
+            <p class="sub" id="tracks-sub">12 circuits · 3 laps · 5 rivals</p>
+          </div>
+        </div>
+        <div id="track-filters" class="chips" role="tablist" aria-label="Filter tracks"></div>
+        <div id="track-list" class="track-list"></div>
+      </section>
+
+      <!-- ---------- GARAGE ---------- -->
+      <section id="screen-garage" class="screen">
+        <div class="screen-head">
+          <div>
+            <h2>Garage</h2>
+            <p class="sub">Pick your ride and check its stats.</p>
+          </div>
+        </div>
+        <div class="garage-stage">
+          <canvas id="garage-preview" aria-label="Selected kart preview"></canvas>
+          <div class="garage-title">
+            <h3 id="garage-name">Bolt Buggy</h3>
+            <p id="garage-tagline"></p>
+          </div>
+        </div>
+        <div class="stats-card" id="garage-stats"></div>
+        <div class="section-head">
+          <h3>Your Garage</h3>
+          <span class="count-chip" id="garage-count">3 / 10</span>
+        </div>
+        <div id="garage-grid" class="car-grid"></div>
+      </section>
+
+      <!-- ---------- SHOP ---------- -->
+      <section id="screen-shop" class="screen">
+        <div class="screen-head">
+          <div>
+            <h2>Shop</h2>
+            <p class="sub">Spend your race winnings on new karts.</p>
+          </div>
+        </div>
+        <div class="shop-wallet">
+          <div>
+            <span class="wallet-label">Your coins</span>
+            <div class="wallet-amount"><span aria-hidden="true">🪙</span><b class="coin-count">300</b></div>
+          </div>
+          <div class="wallet-note">Win races to<br>earn more! 🏁</div>
+        </div>
+        <div id="shop-list" class="shop-list"></div>
+      </section>
+    </main>
+
+    <nav id="bottom-nav" class="bottom-nav" aria-label="Main navigation">
+      <button class="nav-btn active" data-screen="home"><span class="nav-ic">🏠</span><span>Home</span></button>
+      <button class="nav-btn" data-screen="tracks"><span class="nav-ic">🏁</span><span>Tracks</span></button>
+      <button class="nav-btn" data-screen="garage"><span class="nav-ic">🚗</span><span>Garage</span></button>
+      <button class="nav-btn" data-screen="shop"><span class="nav-ic">🛒</span><span>Shop</span></button>
+    </nav>
+  </div>
+
+  <!-- ===================== RACE LAYER ===================== -->
+  <div id="race-layer" class="race-layer hidden">
+    <canvas id="race-canvas" aria-label="Race view"></canvas>
+
+    <div class="hud-top">
+      <div class="hud-left">
+        <div class="hud-card pos-card"><b id="hud-pos">6th</b><span>/ 6</span></div>
+        <div class="hud-card lap-card"><span id="hud-lap">LAP 1/3</span></div>
+      </div>
+      <div class="hud-right">
+        <div class="hud-top-row">
+          <div class="hud-card time-card" id="hud-time">0:00.00</div>
+          <button id="btn-pause" class="icon-btn hud-pause" aria-label="Pause race">⏸</button>
+        </div>
+        <canvas id="minimap" class="minimap" aria-label="Track minimap"></canvas>
+      </div>
+    </div>
+
+    <div id="countdown" class="countdown" aria-live="polite"></div>
+    <div id="banner" class="banner" aria-live="polite"></div>
+    <div id="toast" class="toast" aria-live="polite"></div>
+
+    <div id="controls" class="controls">
+      <div class="steer-group">
+        <button id="btn-left" class="ctrl ctrl-steer" aria-label="Steer left">◀</button>
+        <button id="btn-right" class="ctrl ctrl-steer" aria-label="Steer right">▶</button>
+      </div>
+      <div class="right-cluster">
+        <button id="item-btn" class="ctrl-item empty" aria-label="Use item">
+          <span id="item-icon">?</span>
+          <span id="item-label">ITEM</span>
+        </button>
+        <div class="pedals">
+          <button id="btn-brake" class="ctrl ctrl-brake" aria-label="Brake and reverse">BRAKE</button>
+          <button id="btn-gas" class="ctrl ctrl-gas" aria-label="Accelerate">GO</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="pause-overlay" class="overlay hidden">
+      <div class="pause-card">
+        <div class="pause-eyebrow">Paused</div>
+        <h3 id="pause-track">Race</h3>
+        <p>Take a breather. Your rivals will wait...</p>
+        <button id="btn-resume" class="btn btn-primary btn-lg">▶ Resume</button>
+        <button id="btn-restart" class="btn btn-soft btn-lg">↻ Restart Race</button>
+        <button id="btn-quit" class="btn btn-soft btn-lg">🏠 Quit to Tracks</button>
+      </div>
+    </div>
+
+    <div id="loading-overlay" class="loading hidden">
+      <div class="loading-kart">🏎️</div>
+      <div class="loading-title" id="loading-title">Loading circuit...</div>
+      <div class="loading-sub">Warming up the tires</div>
+    </div>
+  </div>
+
+  <!-- ===================== RESULTS ===================== -->
+  <div id="results-layer" class="results-layer hidden">
+    <div class="results-card">
+      <div class="results-hero">
+        <div class="medal" id="results-medal">🏆</div>
+        <h2 id="results-title">1st Place!</h2>
+        <p id="results-sub">Playground Palooza</p>
+      </div>
+      <div class="results-time-row">
+        <div>
+          <span class="rt-label">Race time</span>
+          <b id="results-time">0:00.00</b>
+        </div>
+        <span id="results-best-chip" class="best-chip hidden">NEW BEST!</span>
+      </div>
+      <div class="reward-list" id="results-rewards"></div>
+      <div class="reward-total"><span>Coins earned</span><b id="results-total">+0</b></div>
+      <div class="board" id="results-board"></div>
+      <div class="results-actions">
+        <button id="btn-again" class="btn btn-primary btn-lg">↻ Race Again</button>
+        <div class="results-row">
+          <button id="btn-change" class="btn btn-soft btn-lg">🏁 Change Track</button>
+          <button id="btn-results-garage" class="btn btn-soft btn-lg">🚗 Garage</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="fx-toast" class="app-toast"></div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
