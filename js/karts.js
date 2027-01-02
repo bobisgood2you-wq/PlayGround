@@ -77,66 +77,73 @@ function drawWheels(ctx, opts, wide = false) {
   }
 }
 
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+// Lightweight flat beams: no per-frame gradients, only visible at night.
 function drawBeams(ctx, P, opts, hx, hy) {
   if (opts.beams === false) return;
-  const t = opts.time || 0;
   const night = clamp01(opts.night || 0);
-  const pulse = 0.88 + Math.sin(t * 5.2) * 0.12;
-  const reach = 62 + night * 54;
-  const strength = 0.58 + night * 2.0;
+  if (night <= 0.02) return;
+  const pulse = 0.9 + Math.sin((opts.time || 0) * 5.2) * 0.1;
+  const reach = 52 + night * 34;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = `rgba(255,244,190,${(0.05 + night * 0.09) * pulse})`;
   for (const sy of [-1, 1]) {
-    const g = ctx.createLinearGradient(hx, sy * hy, hx + reach, sy * hy * 3.1);
-    g.addColorStop(0, `rgba(255,250,215,${Math.min(0.92, 0.32 * pulse * strength)})`);
-    g.addColorStop(0.45, `rgba(255,238,170,${Math.min(0.6, 0.13 * pulse * strength)})`);
-    g.addColorStop(1, 'rgba(255,230,140,0)');
-    ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.moveTo(hx - 1.5, sy * hy - 2.6);
-    ctx.lineTo(hx + reach + 2, sy * hy * 3.2 - 15 - night * 10);
-    ctx.lineTo(hx + reach + 2, sy * hy * 3.2 + 15 + night * 10);
-    ctx.lineTo(hx - 1.5, sy * hy + 2.6);
+    ctx.moveTo(hx - 1.5, sy * hy - 2.1);
+    ctx.lineTo(hx + reach, sy * hy * 2 - 6 - night * 4);
+    ctx.lineTo(hx + reach, sy * hy * 2 + 6 + night * 4);
+    ctx.lineTo(hx - 1.5, sy * hy + 2.1);
     ctx.closePath(); ctx.fill();
   }
-  // Warm pool of light just ahead of the bumper.
-  const poolR = 30 + night * 30;
-  const pool = ctx.createRadialGradient(hx + 16, 0, 2, hx + 16, 0, poolR);
-  pool.addColorStop(0, `rgba(255,246,200,${Math.min(0.62, 0.20 * pulse * strength)})`);
-  pool.addColorStop(1, 'rgba(255,244,190,0)');
-  ctx.fillStyle = pool;
-  ctx.beginPath(); ctx.ellipse(hx + 16, 0, poolR, poolR * 0.68, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = `rgba(255,244,195,${(0.035 + night * 0.05) * pulse})`;
+  ctx.beginPath(); ctx.ellipse(hx + 13, 0, 16 + night * 10, 10 + night * 5, 0, 0, TAU); ctx.fill();
   ctx.restore();
 }
 
-const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+let _headGlowSprite = null;
+function headGlowSprite() {
+  if (_headGlowSprite !== null) return _headGlowSprite;
+  if (typeof document === 'undefined') return (_headGlowSprite = false);
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(16, 16, 1, 16, 16, 16);
+  grad.addColorStop(0, 'rgba(255,250,225,0.78)');
+  grad.addColorStop(0.4, 'rgba(255,228,145,0.28)');
+  grad.addColorStop(1, 'rgba(255,215,120,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 32, 32);
+  return (_headGlowSprite = c);
+}
 
 function drawLights(ctx, P, hx, hy, tx = -23.8, ty = 8.2, opts = {}) {
   const night = clamp01(opts.night || 0);
-  const pulse = 0.85 + Math.sin((opts.time || 0) * 5.2) * 0.15;
-  const haloR = 11 + night * 12;
+  const pulse = 0.9 + Math.sin((opts.time || 0) * 5.2) * 0.1;
+  const haloR = 6 + night * 4;
+  const sprite = headGlowSprite();
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const sy of [-1, 1]) {
-    const halo = ctx.createRadialGradient(hx, sy * hy, 1, hx, sy * hy, haloR);
-    halo.addColorStop(0, `rgba(255,252,232,${Math.min(0.98, 0.78 * pulse + night * 0.2)})`);
-    halo.addColorStop(0.35, `rgba(255,238,160,${Math.min(0.75, 0.40 * pulse + night * 0.28)})`);
-    halo.addColorStop(1, 'rgba(255,225,120,0)');
-    ctx.fillStyle = halo;
-    ctx.beginPath(); ctx.arc(hx, sy * hy, haloR, 0, TAU); ctx.fill();
+    if (sprite) {
+      ctx.globalAlpha = (0.24 + night * 0.2) * pulse;
+      ctx.drawImage(sprite, hx - haloR, sy * hy - haloR, haloR * 2, haloR * 2);
+    } else {
+      ctx.fillStyle = `rgba(255,238,160,${(0.2 + night * 0.22) * pulse})`;
+      ctx.beginPath(); ctx.arc(hx, sy * hy, haloR * 0.45, 0, TAU); ctx.fill();
+    }
   }
   ctx.restore();
   ctx.save();
-  ctx.shadowColor = '#FFF3B0'; ctx.shadowBlur = 14 + night * 16;
-  ctx.fillStyle = '#FFFFF4';
+  ctx.fillStyle = `rgba(255,252,232,${0.62 + night * 0.18})`;
   for (const sy of [-1, 1]) {
-    ctx.beginPath(); ctx.ellipse(hx, sy * hy, 3 + night * 1.1, 2.4 + night * 0.8, sy * 0.25, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(hx, sy * hy, 2.4 + night * 0.7, 1.9 + night * 0.5, sy * 0.25, 0, TAU); ctx.fill();
   }
   ctx.restore();
-  // Red tail-light glow.
+  // Simple unshadowed red tail lights keep detail with low draw cost.
   ctx.save();
-  ctx.shadowColor = '#FF2A45'; ctx.shadowBlur = 10 + night * 6;
-  ctx.fillStyle = '#FF4A5E';
+  ctx.fillStyle = `rgba(255,74,94,${0.78 + night * 0.12})`;
   for (const sy of [-1, 1]) { rr(ctx, tx - 1.2, sy * ty - 2.1, 2.6, 4.2, 1.1); ctx.fill(); }
   ctx.restore();
 }
@@ -325,24 +332,25 @@ export function drawKart(ctx, car, x, y, angle, opts = {}) {
   if (alpha < 1) ctx.globalAlpha = alpha;
 
   // Neon underglow for every kart, plus a soft body-colour reflection on the road.
-  if (P.glow && opts.glow !== false) {
+  const glowCol = car.underglowColor || P.glow;
+  if (glowCol && opts.glow !== false) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = rad(ctx, 0, 2 * sc, 4 * sc, 60 * sc, [
-      [0, rgba(P.glow, 0.56)], [0.34, rgba(P.glow, 0.28)], [0.72, rgba(P.glow, 0.09)], [1, 'rgba(0,0,0,0)']
+      [0, rgba(glowCol, 0.56)], [0.34, rgba(glowCol, 0.28)], [0.72, rgba(glowCol, 0.09)], [1, 'rgba(0,0,0,0)']
     ]);
     ctx.globalAlpha = 0.84 * alpha;
     ctx.beginPath(); ctx.ellipse(0, 3 * sc, 51 * sc, 37 * sc, 0, 0, TAU); ctx.fill();
     ctx.globalAlpha = 0.88 * alpha;
-    ctx.strokeStyle = rgba(P.glow, 0.95); ctx.lineWidth = 3.2 * sc;
-    ctx.shadowColor = P.glow; ctx.shadowBlur = 16 * sc;
+    ctx.strokeStyle = rgba(glowCol, 0.95); ctx.lineWidth = 3.2 * sc;
+    ctx.shadowColor = glowCol; ctx.shadowBlur = 8 * sc;
     ctx.beginPath(); ctx.ellipse(0, 2 * sc, 27 * sc, 17 * sc, 0, 0, TAU); ctx.stroke();
     ctx.restore();
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = lin(ctx, 0, -24 * sc, 0, 24 * sc, [
-      [0, 'rgba(255,255,255,0)'], [0.48, rgba(P.body, 0.23)], [0.72, rgba(P.glow, 0.12)], [1, 'rgba(0,0,0,0)']
+      [0, 'rgba(255,255,255,0)'], [0.48, rgba(P.body, 0.23)], [0.72, rgba(glowCol, 0.12)], [1, 'rgba(0,0,0,0)']
     ]);
     ctx.globalAlpha = alpha;
     ctx.beginPath(); ctx.ellipse(5 * sc, 2 * sc, 30 * sc, 19 * sc, 0, 0, TAU); ctx.fill();
