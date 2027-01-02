@@ -118,6 +118,11 @@
         </div>
         <div id="paint-picker" class="paint-picker" aria-label="Choose car paint"></div>
         <div class="section-head">
+          <h3>Underglow</h3>
+          <span class="count-chip" id="underglow-name">Auto</span>
+        </div>
+        <div id="underglow-picker" class="underglow-picker" aria-label="Choose underglow color"></div>
+        <div class="section-head">
           <h3>Kart Hat</h3>
           <span class="count-chip" id="hat-name">No Hat</span>
         </div>
@@ -150,7 +155,7 @@
         <div class="shop-rotator">
           <div class="sr-copy">
             <b>Rotating Drop</b>
-            <span>Most cars cost 1 blueprint · <em>Lucky</em> pick costs 2</span>
+            <span>Cars cost 12+ blueprints · <em>Lucky</em> pick costs ×1.5</span>
           </div>
           <div class="sr-timer" id="shop-timer">04:00</div>
         </div>
@@ -179,6 +184,16 @@
           </div>
           <div class="setting-row">
             <div class="setting-copy">
+              <b>🕹️ Steering Control</b>
+              <small>Use on-screen buttons or a slidey analog joystick for touch steering. Manual control only.</small>
+            </div>
+            <div class="seg-control" id="set-controls" role="group" aria-label="Steering control scheme">
+              <button data-controls="buttons" type="button">Buttons</button>
+              <button data-controls="joystick" type="button">Joystick</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy">
               <b>🎁 Item Boxes</b>
               <small>Turn power-up boxes on or off in Quick Race and Career. Time Trials never use boxes.</small>
             </div>
@@ -200,7 +215,7 @@
           </div>
         </div>
         <div class="settings-note">
-          <b>Auto-drive</b> is always on: you steer manually and fire items. Career progress and Quick Race records are saved separately. Stars only appear when you choose <b>Star Up</b> in the garage.
+          <b>Auto-drive</b> is always on: you steer manually and fire items. Career progress and Quick Race records are saved separately. Stars only appear when you choose <b>Star Up</b> in the garage, and later star tiers stay locked until the first star is maxed.
         </div>
       </section>
     </main>
@@ -253,6 +268,13 @@
       <div class="steer-group">
         <button id="btn-left" class="ctrl ctrl-steer" aria-label="Steer left">◀</button>
         <button id="btn-right" class="ctrl ctrl-steer" aria-label="Steer right">▶</button>
+      </div>
+      <div id="joystick" class="joystick" aria-label="Steering joystick" role="slider" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0">
+        <div class="joystick-base">
+          <span class="joystick-arrow left" aria-hidden="true">◀</span>
+          <span class="joystick-arrow right" aria-hidden="true">▶</span>
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
       </div>
       <div class="right-cluster">
         <button id="item-btn" class="ctrl-item empty" aria-label="Use item">

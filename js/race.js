@@ -13,6 +13,23 @@ const wrapDelta = (d, L) => { d = ((d % L) + L) % L; return d > L / 2 ? d - L : 
 const angleDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; };
 const ITEM_ICON = { bomb: '💣', rocket: '🚀', oil: '🛢️', nitro: '⚡', seeker: '🎯', star: '⭐' };
 
+// Cached soft light sprite shared by all night headlights and track lamps.
+let _lightPoolSprite = null;
+function lightPoolSprite() {
+  if (_lightPoolSprite !== null) return _lightPoolSprite;
+  if (typeof document === 'undefined') return (_lightPoolSprite = false);
+  const c = document.createElement('canvas');
+  c.width = c.height = 48;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(24, 24, 1, 24, 24, 24);
+  grad.addColorStop(0, 'rgba(255,248,206,0.72)');
+  grad.addColorStop(0.45, 'rgba(255,226,140,0.26)');
+  grad.addColorStop(1, 'rgba(255,214,110,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 48, 48);
+  return (_lightPoolSprite = c);
+}
+
 function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16);
   let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
@@ -33,7 +50,7 @@ export class Race {
     this.mctx = this.minimap ? this.minimap.getContext('2d') : null;
     this.track = opts.track;
     this.sound = opts.sound;
-    this.input = opts.input || { left: false, right: false, gas: false, brake: false };
+    this.input = opts.input || { left: false, right: false, gas: false, brake: false, steer: 0 };
     this.onHud = opts.onHud || (() => {});
     this.onToast = opts.onToast || (() => {});
     this.onBanner = opts.onBanner || (() => {});
@@ -339,8 +356,11 @@ export class Race {
 
     if (this.state === 'finishing' || k.finished) { this.autoPilot(k, dt); return; }
 
-    // Fully manual steering — no hidden auto-turn steering assist.
-    const playerSteer = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
+    // Fully manual steering — no hidden auto-turn steering assist. Buttons and
+    // the analog joystick both feed the same slidey manual steering input.
+    const keySteer = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
+    const joySteer = Number.isFinite(this.input.steer) ? clamp(this.input.steer, -1, 1) : 0;
+    const playerSteer = clamp(keySteer + joySteer, -1, 1);
     k.steerVis = lerp(k.steerVis, playerSteer, 1 - Math.exp(-13 * dt));
 
     let boostMult = 1;
@@ -1010,14 +1030,8 @@ export class Race {
     // Night-time darkening over the world; headlights are added on top in world space.
     const night = this.night;
     if (night > 0.015) {
-      ctx.save();
-      ctx.fillStyle = `rgba(4,7,30,${0.52 * night})`;
+      ctx.fillStyle = `rgba(4,7,30,${0.5 * night})`;
       ctx.fillRect(0, 0, w, h);
-      const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.18, w / 2, h / 2, Math.max(w, h) * 0.72);
-      vg.addColorStop(0, 'rgba(12,20,70,0)');
-      vg.addColorStop(1, `rgba(2,4,24,${0.34 * night})`);
-      ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h);
-      ctx.restore();
     }
 
     ctx.save();
@@ -1042,66 +1056,56 @@ export class Race {
   }
 
   drawNightLights(ctx, night) {
+    const sprite = lightPoolSprite();
+    const viewR = Math.hypot(this.w, this.h) / (this.zoom * 2) + 110;
+    const cx = this.cam.x, cy = this.cam.y;
+    const S = this.geom.samples, n = this.geom.n;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.lineCap = 'round';
 
-    // Track-side lamps give the circuit soft pools of light at night.
-    const S = this.geom.samples, n = this.geom.n;
-    for (let i = 0; i < n; i += 22) {
+    // Track-side lamps: cached light sprite, culled to the visible area.
+    for (let i = 0; i < n; i += 28) {
       const s = S[i];
       for (const side of [-1, 1]) {
         const lx = s.x + s.nx * side * (this.half + 22), ly = s.y + s.ny * side * (this.half + 22);
-        const r = 86;
-        const g = ctx.createRadialGradient(lx, ly, 2, lx, ly, r);
-        g.addColorStop(0, `rgba(255,224,150,${0.30 * night})`);
-        g.addColorStop(0.45, `rgba(255,190,90,${0.14 * night})`);
-        g.addColorStop(1, 'rgba(255,180,80,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(lx, ly, r, 0, TAU); ctx.fill();
-        // Lamp fixture.
+        if (Math.abs(lx - cx) > viewR || Math.abs(ly - cy) > viewR) continue;
+        if (sprite) {
+          ctx.globalAlpha = 0.15 * night;
+          ctx.drawImage(sprite, lx - 58, ly - 58, 116, 116);
+          ctx.globalAlpha = 1;
+        }
+        // Tiny lamp fixture.
         ctx.globalCompositeOperation = 'source-over';
         ctx.fillStyle = 'rgba(26,28,46,0.9)';
-        ctx.beginPath(); ctx.arc(lx, ly, 4.4, 0, TAU); ctx.fill();
-        ctx.fillStyle = `rgba(255,244,190,${0.55 + 0.45 * night})`;
-        ctx.beginPath(); ctx.arc(lx, ly, 2.6, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(lx, ly, 3.6, 0, TAU); ctx.fill();
+        ctx.fillStyle = `rgba(255,244,190,${0.5 + 0.45 * night})`;
+        ctx.beginPath(); ctx.arc(lx, ly, 2, 0, TAU); ctx.fill();
         ctx.globalCompositeOperation = 'lighter';
       }
     }
 
-    // Bright headlight cones and road pools cast by every kart.
+    // Compact flat headlight cones and cached road pools cast by every kart.
     for (const k of this.karts) {
-      const reach = 178;
+      if (Math.abs(k.x - cx) > viewR + 140 || Math.abs(k.y - cy) > viewR + 140) continue;
+      const reach = 128;
       ctx.save();
       ctx.translate(k.x, k.y);
       ctx.rotate(k.angle);
+      ctx.fillStyle = `rgba(255,246,198,${0.13 * night})`;
       for (const sy of [-1, 1]) {
-        const g = ctx.createLinearGradient(20, sy * 7, reach, sy * 48);
-        g.addColorStop(0, `rgba(255,253,225,${0.50 * night})`);
-        g.addColorStop(0.35, `rgba(255,244,185,${0.28 * night})`);
-        g.addColorStop(0.72, `rgba(255,232,150,${0.11 * night})`);
-        g.addColorStop(1, 'rgba(255,225,130,0)');
-        ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.moveTo(20, sy * 5);
-        ctx.lineTo(reach, sy * 66);
-        ctx.lineTo(reach, sy * 14);
-        ctx.lineTo(20, sy * 1.5);
+        ctx.moveTo(20, sy * 4.5);
+        ctx.lineTo(reach, sy * 32);
+        ctx.lineTo(reach, sy * 7);
+        ctx.lineTo(20, sy * 1.4);
         ctx.closePath(); ctx.fill();
       }
-      const poolR = 88;
-      const pool = ctx.createRadialGradient(60, 0, 4, 60, 0, poolR);
-      pool.addColorStop(0, `rgba(255,250,214,${0.34 * night})`);
-      pool.addColorStop(0.5, `rgba(255,240,170,${0.15 * night})`);
-      pool.addColorStop(1, 'rgba(255,235,150,0)');
-      ctx.fillStyle = pool;
-      ctx.beginPath(); ctx.ellipse(68, 0, poolR, poolR * 0.72, 0, 0, TAU); ctx.fill();
-      // Bright lamp core.
-      const core = ctx.createRadialGradient(24, 0, 1, 24, 0, 28);
-      core.addColorStop(0, `rgba(255,255,245,${0.52 * night})`);
-      core.addColorStop(1, 'rgba(255,245,200,0)');
-      ctx.fillStyle = core;
-      ctx.beginPath(); ctx.arc(24, 0, 28, 0, TAU); ctx.fill();
+      if (sprite) {
+        ctx.globalAlpha = 0.2 * night;
+        ctx.drawImage(sprite, 54 - 48, -32, 96, 64);
+        ctx.globalAlpha = 0.16 * night;
+        ctx.drawImage(sprite, 22 - 24, -24, 48, 48);
+      }
       ctx.restore();
     }
     ctx.restore();
@@ -1234,6 +1238,28 @@ export class Race {
   }
 
   drawKartFx(ctx, k) {
+    // Player-only Star Up cosmetic: earned star levels orbit the player's kart.
+    const starLevel = k.isPlayer ? (k.car.stars || 0) : 0;
+    if (starLevel > 0) {
+      ctx.save();
+      ctx.translate(k.x, k.y);
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < starLevel; i++) {
+        const a = this.time * 1.5 + i * (TAU / starLevel);
+        const sx = Math.cos(a) * 34, sy = Math.sin(a) * 25;
+        const pulse = 0.55 + 0.35 * Math.sin(this.time * 4.5 + i * 1.4);
+        ctx.fillStyle = `rgba(255,224,90,${pulse})`;
+        ctx.beginPath();
+        for (let j = 0; j < 8; j++) {
+          const aa = j * Math.PI / 4 + a * 2;
+          const rr = (j % 2 ? 1.5 : 4.2) * (0.85 + starLevel * 0.04);
+          const px = sx + Math.cos(aa) * rr, py = sy + Math.sin(aa) * rr;
+          if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
     if (k.star > 0) {
       ctx.save();
       ctx.translate(k.x, k.y); ctx.globalCompositeOperation = 'lighter';

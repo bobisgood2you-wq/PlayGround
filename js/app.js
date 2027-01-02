@@ -1,7 +1,7 @@
 // Turbo Town — app shell, menus, garage, shop, race wiring and results.
 import {
   TRACKS, CARS, CAR_ITEMS, ITEM_IDS, DIFFICULTY, LAPS, RACERS, FIRST_CLEAR_BONUS,
-  PAINTS, HATS, CAREER_LEVELS, CAREER_BOSSES, MAX_CAR_STARS
+  PAINTS, HATS, UNDERGLOWS, CAREER_LEVELS, CAREER_BOSSES, MAX_CAR_STARS, FIRST_STAR_LEVEL
 } from './data.js';
 import { makeThumbnail, formatTime } from './world.js';
 import { renderCarPreview } from './karts.js';
@@ -22,7 +22,7 @@ const FILTERS = [
 const CAREER_STAGE_NAMES = ['Warm-Up', 'Slipstream', 'Apex Rush', 'Final Heat', 'Boss Showdown'];
 
 const sound = new SoundEngine(store.state.sound);
-const input = { left: false, right: false, gas: false, brake: false };
+const input = { left: false, right: false, gas: false, brake: false, steer: 0 };
 const thumbCache = new Map();
 let race = null;
 let raceTrack = null;
@@ -247,6 +247,9 @@ function renderSettings() {
   document.querySelectorAll('#set-daynight button').forEach(b => {
     b.classList.toggle('active', b.dataset.daynight === store.state.dayNight);
   });
+  document.querySelectorAll('#set-controls button').forEach(b => {
+    b.classList.toggle('active', b.dataset.controls === store.state.controls);
+  });
   const setSw = (id, on) => {
     const el = $(id);
     if (el) el.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -367,6 +370,17 @@ function renderGarage() {
     return `<button class="paint-swatch${selected ? ' selected' : ''}${p.id === 'stock' ? ' stock' : ''}" data-paint="${p.id}" style="--c1:${c1};--c2:${c2};--cglow:${p.glow || baseCar.palette.glow}" aria-label="${p.name} paint" title="${p.name}">${p.id === 'stock' ? '★' : ''}</button>`;
   }).join('');
 
+  // Selectable underglow color (stock "Auto" follows the paint/car glow).
+  const currentGlow = store.underglowOf(garageFocus);
+  const glowDef = UNDERGLOWS.find(u => u.id === currentGlow) || UNDERGLOWS[0];
+  const autoGlow = car.palette.glow || baseCar.palette.glow;
+  $('underglow-name').textContent = glowDef.name;
+  $('underglow-picker').innerHTML = UNDERGLOWS.map(u => {
+    const selected = u.id === currentGlow;
+    const col = u.color || autoGlow;
+    return `<button class="underglow-swatch${selected ? ' selected' : ''}${u.id === 'auto' ? ' auto' : ''}" data-underglow="${u.id}" style="--cglow:${col}" aria-label="${u.name} underglow" title="${u.name}">${u.id === 'auto' ? 'AUTO' : ''}</button>`;
+  }).join('');
+
   // Cosmetic hats.
   const currentHat = store.hatOf(garageFocus);
   const hatDef = HATS.find(h => h.id === currentHat) || HATS[0];
@@ -389,8 +403,13 @@ function renderGarage() {
     starBtn.disabled = true;
   } else {
     const canPay = store.state.coins >= starCost;
-    note.textContent = `Lv ${stars}/${MAX_CAR_STARS} · Next Star Up costs 🪙 ${starCost.toLocaleString('en-US')} and boosts every stat.${canPay ? '' : ' Not enough coins yet.'}`;
-    starBtn.textContent = `⭐ Star Up · 🪙 ${starCost.toLocaleString('en-US')}`;
+    if (stars < FIRST_STAR_LEVEL) {
+      note.textContent = `First star required: unlock it for 🪙 ${starCost.toLocaleString('en-US')}. Later star tiers open only after the first star is maxed.${canPay ? '' : ' Not enough coins yet.'}`;
+      starBtn.textContent = `⭐ Unlock 1st Star · 🪙 ${starCost.toLocaleString('en-US')}`;
+    } else {
+      note.textContent = `First star maxed ✓ · Lv ${stars}/${MAX_CAR_STARS} · Next Star Up costs 🪙 ${starCost.toLocaleString('en-US')} and boosts every stat.${canPay ? '' : ' Not enough coins yet.'}`;
+      starBtn.textContent = `⭐ Star Up · 🪙 ${starCost.toLocaleString('en-US')}`;
+    }
     starBtn.disabled = false;
   }
 
@@ -430,7 +449,9 @@ function showStarUpFx(carName, stars) {
     return `<span style="top:${top}%;left:${left}%;font-size:${size}px;animation-delay:${delay}s">${glyphs[i % glyphs.length]}</span>`;
   }).join('');
   $('starup-level').textContent = `★ Lv ${stars}`;
-  $('starup-note').innerHTML = `<b>${carName}</b> powered up! Every stat +0.4 stars.`;
+  $('starup-note').innerHTML = stars === FIRST_STAR_LEVEL
+    ? `<b>${carName}</b> maxed out its first star! Later Star Ups are now unlocked.`
+    : `<b>${carName}</b> powered up! Every stat +0.4 stars.`;
   fx.classList.remove('hidden');
   // Retrigger the entrance animations.
   const panel = fx.querySelector('.starup-panel');
@@ -447,6 +468,8 @@ function doStarUp() {
     sound.deny();
     if (res.reason === 'coins') {
       showAppToast(`You need ${(res.cost - store.state.coins).toLocaleString('en-US')} more coins for Star Up — race and clear stages to earn more!`);
+    } else if (res.reason === 'first-star') {
+      showAppToast('Max out the first star before starting later Star Ups!');
     }
     return;
   }
@@ -576,7 +599,64 @@ function onShopClick(e) {
 // ------------------------------------------------------------------
 // RACE
 // ------------------------------------------------------------------
-function clearInputs() { input.left = input.right = input.brake = false; document.querySelectorAll('.ctrl.pressed').forEach(b => b.classList.remove('pressed')); }
+function clearInputs() {
+  input.left = input.right = input.brake = false;
+  input.steer = 0;
+  document.querySelectorAll('.ctrl.pressed').forEach(b => b.classList.remove('pressed'));
+  const joy = $('joystick'), knob = $('joystick-knob');
+  if (joy) { joy.classList.remove('active'); joy.setAttribute('aria-valuenow', '0'); }
+  if (knob) knob.style.transform = '';
+}
+
+function bindJoystick() {
+  const joy = $('joystick'), knob = $('joystick-knob');
+  if (!joy || !knob) return;
+  const base = joy.querySelector('.joystick-base');
+  let pointerId = null;
+  const update = (e) => {
+    const r = base.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const radius = Math.max(24, r.width * 0.31);
+    let dx = e.clientX - cx, dy = e.clientY - cy;
+    const len = Math.hypot(dx, dy);
+    if (len > radius) { dx *= radius / len; dy *= radius / len; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    let steer = dx / radius;
+    if (Math.abs(steer) < 0.08) steer = 0;
+    input.steer = Math.max(-1, Math.min(1, steer));
+    joy.setAttribute('aria-valuenow', input.steer.toFixed(2));
+  };
+  const end = () => {
+    pointerId = null;
+    input.steer = 0;
+    knob.style.transform = '';
+    joy.classList.remove('active');
+    joy.setAttribute('aria-valuenow', '0');
+  };
+  joy.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    sound.unlock();
+    pointerId = e.pointerId;
+    try { joy.setPointerCapture(e.pointerId); } catch (err) {}
+    joy.classList.add('active');
+    update(e);
+  });
+  joy.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== pointerId) return;
+    e.preventDefault();
+    update(e);
+  });
+  const finish = (e) => {
+    if (pointerId == null) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== pointerId && e.type !== 'lostpointercapture') return;
+    if (e && e.preventDefault) e.preventDefault();
+    end();
+  };
+  joy.addEventListener('pointerup', finish);
+  joy.addEventListener('pointercancel', finish);
+  joy.addEventListener('lostpointercapture', finish);
+  joy.addEventListener('contextmenu', (e) => e.preventDefault());
+}
 
 function bindHold(btn, on, off) {
   const down = (e) => {
@@ -802,6 +882,7 @@ function startRace(trackId, mode = 'race', stage = null) {
       : track.name;
   $('race-layer').classList.remove('hidden');
   $('race-layer').classList.toggle('trial-mode', raceMode === 'trial');
+  $('race-layer').classList.toggle('joystick-on', store.state.controls === 'joystick');
   clearInputs(); resetHud();
   requestAnimationFrame(() => {
     setTimeout(() => {
@@ -1061,6 +1142,14 @@ function bindInputs() {
       renderGarage();
     }
   });
+  $('underglow-picker').addEventListener('click', (e) => {
+    const sw = e.target.closest('[data-underglow]');
+    if (!sw || !garageFocus) return;
+    if (store.setUnderglow(garageFocus, sw.dataset.underglow)) {
+      sound.select();
+      renderGarage();
+    }
+  });
   $('hat-picker').addEventListener('click', (e) => {
     const opt = e.target.closest('[data-hat]');
     if (!opt || !garageFocus) return;
@@ -1089,6 +1178,14 @@ function bindInputs() {
     const label = btn.dataset.daynight === 'night' ? 'Night — headlights on!' : btn.dataset.daynight === 'day' ? 'Day' : 'Cycle — day fades into night';
     showAppToast(`Lighting: ${label}`);
   });
+  $('set-controls').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-controls]');
+    if (!btn) return;
+    store.setControls(btn.dataset.controls);
+    sound.select();
+    renderSettings();
+    showAppToast(store.state.controls === 'joystick' ? 'Steering: analog joystick' : 'Steering: on-screen buttons');
+  });
   $('set-itemboxes').addEventListener('click', () => {
     store.setItemBoxes(!store.state.itemBoxes);
     sound.click();
@@ -1113,6 +1210,7 @@ function bindInputs() {
   bindHold($('btn-left'), () => { input.left = true; }, () => { input.left = false; });
   bindHold($('btn-right'), () => { input.right = true; }, () => { input.right = false; });
   bindHold($('btn-brake'), () => { input.brake = true; }, () => { input.brake = false; });
+  bindJoystick();
   $('item-btn').addEventListener('pointerdown', (e) => {
     e.preventDefault();
     sound.unlock();
@@ -1208,7 +1306,7 @@ async function boot() {
 
 // Debug / test hooks.
 window.__turbo = {
-  store, input, TRACKS, CARS, PAINTS, HATS, CAREER_BOSSES, CAREER_LEVELS, MAX_CAR_STARS,
+  store, input, TRACKS, CARS, PAINTS, HATS, UNDERGLOWS, CAREER_BOSSES, CAREER_LEVELS, MAX_CAR_STARS,
   get race() { return race; },
   get raceMode() { return raceMode; },
   get raceStage() { return raceStage; },

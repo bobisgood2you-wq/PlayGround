@@ -1,11 +1,13 @@
 // Persistent save data for Turbo Town.
 import {
   CARS, SAVE_KEY, PLACEMENT_PRIZES, FIRST_CLEAR_BONUS, DIFFICULTY_BONUS,
-  PAINTS, HATS, SHOP_REFRESH_MS, CAREER_LEVELS, MAX_CAR_STARS,
-  STAR_BASE_COST, STAR_COST_STEP, applyPaint
+  PAINTS, HATS, UNDERGLOWS, SHOP_REFRESH_MS, CAREER_LEVELS, MAX_CAR_STARS,
+  FIRST_STAR_LEVEL, STAR_BASE_COST, STAR_COST_STEP, applyPaint,
+  underglowById, blueprintCostFor
 } from './data.js';
 
 const DAY_NIGHT_MODES = ['day', 'night', 'cycle'];
+const CONTROL_MODES = ['buttons', 'joystick'];
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const clampInt = (v, lo, hi, fallback = lo) => {
   const n = Number.isFinite(+v) ? Math.floor(+v) : fallback;
@@ -23,9 +25,11 @@ const DEFAULTS = {
   trialBeaten: {},
   paints: {},
   hats: {},
+  underglows: {},
   stars: {},
   career: {},
   sound: true,
+  controls: 'buttons',
   dayNight: 'cycle',
   itemBoxes: true,
   cinematic: false,
@@ -58,6 +62,7 @@ function load() {
     s.trialBest = isObj(s.trialBest) ? s.trialBest : {};
     s.trialBeaten = isObj(s.trialBeaten) ? s.trialBeaten : {};
     s.sound = s.sound !== false;
+    s.controls = CONTROL_MODES.includes(s.controls) ? s.controls : 'buttons';
     s.dayNight = DAY_NIGHT_MODES.includes(s.dayNight) ? s.dayNight : 'cycle';
     s.itemBoxes = s.itemBoxes !== false;
     s.cinematic = s.cinematic === true;
@@ -81,6 +86,15 @@ function load() {
       }
     }
     s.hats = hats;
+
+    const underglowIds = new Set(UNDERGLOWS.map(u => u.id));
+    const underglows = {};
+    if (isObj(s.underglows)) {
+      for (const [carId, glowId] of Object.entries(s.underglows)) {
+        if (ids.has(carId) && underglowIds.has(glowId) && glowId !== 'auto') underglows[carId] = glowId;
+      }
+    }
+    s.underglows = underglows;
 
     const stars = {};
     if (isObj(s.stars)) {
@@ -114,7 +128,10 @@ function load() {
     s.shopOffers = Array.isArray(s.shopOffers)
       ? s.shopOffers
         .filter(o => o && paidIds.has(o.carId) && !seen.has(o.carId) && seen.add(o.carId))
-        .map(o => ({ carId: o.carId, lucky: !!o.lucky, cost: o.lucky ? 2 : 1 }))
+        .map(o => {
+          const car = CARS.find(c => c.id === o.carId);
+          return { carId: o.carId, lucky: !!o.lucky, cost: blueprintCostFor(car, !!o.lucky) };
+        })
       : [];
     s.shopNextRefresh = Number.isFinite(+s.shopNextRefresh) && +s.shopNextRefresh > 0 ? +s.shopNextRefresh : 0;
     return s;
@@ -131,6 +148,9 @@ function persist() {
 
 function decorateCar(base) {
   const painted = applyPaint(base, state.paints[base.id]);
+  const glowId = state.underglows[base.id] || 'auto';
+  const glowDef = underglowById(glowId);
+  const palette = glowDef.color ? { ...painted.palette, glow: glowDef.color } : { ...painted.palette };
   const stars = state.stars[base.id] || 0;
   const stats = { ...base.stats };
   if (stars > 0) {
@@ -140,6 +160,9 @@ function decorateCar(base) {
   }
   return {
     ...painted,
+    palette,
+    underglow: glowDef.id,
+    underglowColor: glowDef.color || palette.glow,
     hat: state.hats[base.id] || 'none',
     stars,
     stats
@@ -172,7 +195,18 @@ export const store = {
     persist();
     return true;
   },
+  underglowOf(carId) { return state.underglows[carId] || 'auto'; },
+  setUnderglow(carId, glowId) {
+    const car = CARS.find(c => c.id === carId);
+    if (!car || !UNDERGLOWS.some(u => u.id === glowId)) return false;
+    if (glowId === 'auto') delete state.underglows[carId];
+    else state.underglows[carId] = glowId;
+    persist();
+    return true;
+  },
   getStars(carId) { return state.stars[carId] || 0; },
+  // The first star must be fully earned/maxed before later Star Up tiers unlock.
+  firstStarMaxed(carId) { return this.getStars(carId) >= FIRST_STAR_LEVEL; },
   starUpCost(carId) {
     if (!this.isOwned(carId)) return null;
     const stars = this.getStars(carId);
@@ -183,22 +217,37 @@ export const store = {
   starUpCar(carId) {
     const cost = this.starUpCost(carId);
     if (cost == null) return { ok: false, reason: this.isOwned(carId) ? 'max' : 'not-owned', cost: 0 };
+    const stars = this.getStars(carId);
+    // Later star-up tiers stay locked until the first star is maxed.
+    if (stars > 0 && !this.firstStarMaxed(carId)) return { ok: false, reason: 'first-star', cost };
     if (state.coins < cost) return { ok: false, reason: 'coins', cost };
     state.coins -= cost;
-    state.stars[carId] = this.getStars(carId) + 1;
+    state.stars[carId] = stars + 1;
     persist();
-    return { ok: true, cost, stars: state.stars[carId] };
+    return { ok: true, cost, stars: state.stars[carId], firstStar: state.stars[carId] === FIRST_STAR_LEVEL };
+  },
+  setControls(mode) {
+    if (!CONTROL_MODES.includes(mode)) return false;
+    state.controls = mode;
+    persist();
+    return true;
   },
   selectCar(id) {
     if (!this.isOwned(id)) return false;
     state.car = id; persist(); return true;
   },
-  // Cars are unlocked with blueprints (1 normally, 2 for the lucky pick).
-  buyCar(id, cost = 1) {
+  // Cars are unlocked with blueprints. Costs always come from the canonical
+  // car blueprint cost (and lucky-pick multiplier), never a stale UI value.
+  buyCar(id, cost = null) {
     const car = CARS.find(c => c.id === id);
-    cost = Math.max(1, Math.floor(cost));
-    if (!car || this.isOwned(id) || state.blueprints < cost) return false;
-    state.blueprints -= cost;
+    if (!car || this.isOwned(id)) return false;
+    const offer = state.shopOffers.find(o => o.carId === id);
+    const expected = offer
+      ? blueprintCostFor(car, !!offer.lucky)
+      : blueprintCostFor(car, false);
+    if (cost != null && Math.floor(cost) !== expected) return false;
+    if (state.blueprints < expected) return false;
+    state.blueprints -= expected;
     state.owned.push(id);
     state.car = id;
     state.shopOffers = state.shopOffers.filter(o => o.carId !== id);
@@ -229,8 +278,11 @@ export const store = {
         const luckyId = picks[Math.floor(Math.random() * picks.length)].id;
         offers = picks
           .slice()
-          .sort((a, b) => a.price - b.price)
-          .map(c => ({ carId: c.id, lucky: c.id === luckyId, cost: c.id === luckyId ? 2 : 1 }));
+          .sort((a, b) => blueprintCostFor(a) - blueprintCostFor(b))
+          .map(c => {
+            const lucky = c.id === luckyId;
+            return { carId: c.id, lucky, cost: blueprintCostFor(c, lucky) };
+          });
       } else {
         offers = [];
       }
