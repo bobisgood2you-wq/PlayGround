@@ -1,8 +1,16 @@
 // Persistent save data for Turbo Town.
 import {
   CARS, SAVE_KEY, PLACEMENT_PRIZES, FIRST_CLEAR_BONUS, DIFFICULTY_BONUS,
-  PAINTS, SHOP_REFRESH_MS, applyPaint
+  PAINTS, HATS, SHOP_REFRESH_MS, CAREER_LEVELS, MAX_CAR_STARS,
+  STAR_BASE_COST, STAR_COST_STEP, applyPaint
 } from './data.js';
+
+const DAY_NIGHT_MODES = ['day', 'night', 'cycle'];
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const clampInt = (v, lo, hi, fallback = lo) => {
+  const n = Number.isFinite(+v) ? Math.floor(+v) : fallback;
+  return Math.max(lo, Math.min(hi, n));
+};
 
 const DEFAULTS = {
   coins: 300,
@@ -14,7 +22,13 @@ const DEFAULTS = {
   trialBest: {},
   trialBeaten: {},
   paints: {},
+  hats: {},
+  stars: {},
+  career: {},
   sound: true,
+  dayNight: 'cycle',
+  itemBoxes: true,
+  cinematic: false,
   races: 0,
   wins: 0,
   shopOffers: [],
@@ -22,7 +36,6 @@ const DEFAULTS = {
 };
 
 function clone(v) { return JSON.parse(JSON.stringify(v)); }
-const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 function load() {
   const fallback = clone(DEFAULTS);
@@ -45,6 +58,9 @@ function load() {
     s.trialBest = isObj(s.trialBest) ? s.trialBest : {};
     s.trialBeaten = isObj(s.trialBeaten) ? s.trialBeaten : {};
     s.sound = s.sound !== false;
+    s.dayNight = DAY_NIGHT_MODES.includes(s.dayNight) ? s.dayNight : 'cycle';
+    s.itemBoxes = s.itemBoxes !== false;
+    s.cinematic = s.cinematic === true;
     s.races = Math.max(0, Math.floor(+s.races) || 0);
     s.wins = Math.max(0, Math.floor(+s.wins) || 0);
 
@@ -56,6 +72,43 @@ function load() {
       }
     }
     s.paints = paints;
+
+    const hatIds = new Set(HATS.map(h => h.id));
+    const hats = {};
+    if (isObj(s.hats)) {
+      for (const [carId, hatId] of Object.entries(s.hats)) {
+        if (ids.has(carId) && hatIds.has(hatId) && hatId !== 'none') hats[carId] = hatId;
+      }
+    }
+    s.hats = hats;
+
+    const stars = {};
+    if (isObj(s.stars)) {
+      for (const [carId, count] of Object.entries(s.stars)) {
+        if (ids.has(carId)) {
+          const n = clampInt(count, 0, MAX_CAR_STARS, 0);
+          if (n > 0) stars[carId] = n;
+        }
+      }
+    }
+    s.stars = stars;
+
+    const career = {};
+    if (isObj(s.career)) {
+      for (const [trackId, progress] of Object.entries(s.career)) {
+        if (!isObj(progress)) continue;
+        const cleared = clampInt(progress.cleared, 0, CAREER_LEVELS, 0);
+        const best = {};
+        if (isObj(progress.best)) {
+          for (const [stage, time] of Object.entries(progress.best)) {
+            const st = clampInt(stage, 1, CAREER_LEVELS, 0);
+            if (st > 0 && Number.isFinite(+time) && +time > 0) best[st] = +time;
+          }
+        }
+        if (cleared > 0 || Object.keys(best).length) career[trackId] = { cleared, best };
+      }
+    }
+    s.career = career;
 
     const seen = new Set();
     s.shopOffers = Array.isArray(s.shopOffers)
@@ -76,12 +129,29 @@ function persist() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (err) { /* private mode */ }
 }
 
+function decorateCar(base) {
+  const painted = applyPaint(base, state.paints[base.id]);
+  const stars = state.stars[base.id] || 0;
+  const stats = { ...base.stats };
+  if (stars > 0) {
+    for (const key of Object.keys(stats)) {
+      stats[key] = Math.min(12, +(stats[key] + stars * 0.4).toFixed(1));
+    }
+  }
+  return {
+    ...painted,
+    hat: state.hats[base.id] || 'none',
+    stars,
+    stats
+  };
+}
+
 export const store = {
   get state() { return state; },
   save: persist,
   car(id) {
     const base = CARS.find(c => c.id === (id ?? state.car)) || CARS[0];
-    return applyPaint(base, state.paints[base.id]);
+    return decorateCar(base);
   },
   isOwned(id) { return state.owned.includes(id); },
   paintOf(carId) { return state.paints[carId] || 'stock'; },
@@ -92,6 +162,32 @@ export const store = {
     else state.paints[carId] = paintId;
     persist();
     return true;
+  },
+  hatOf(carId) { return state.hats[carId] || 'none'; },
+  setHat(carId, hatId) {
+    const car = CARS.find(c => c.id === carId);
+    if (!car || !HATS.some(h => h.id === hatId)) return false;
+    if (hatId === 'none') delete state.hats[carId];
+    else state.hats[carId] = hatId;
+    persist();
+    return true;
+  },
+  getStars(carId) { return state.stars[carId] || 0; },
+  starUpCost(carId) {
+    if (!this.isOwned(carId)) return null;
+    const stars = this.getStars(carId);
+    if (stars >= MAX_CAR_STARS) return null;
+    return STAR_BASE_COST + stars * STAR_COST_STEP;
+  },
+  // Explicit player action only — stars are never awarded automatically.
+  starUpCar(carId) {
+    const cost = this.starUpCost(carId);
+    if (cost == null) return { ok: false, reason: this.isOwned(carId) ? 'max' : 'not-owned', cost: 0 };
+    if (state.coins < cost) return { ok: false, reason: 'coins', cost };
+    state.coins -= cost;
+    state.stars[carId] = this.getStars(carId) + 1;
+    persist();
+    return { ok: true, cost, stars: state.stars[carId] };
   },
   selectCar(id) {
     if (!this.isOwned(id)) return false;
@@ -153,6 +249,20 @@ export const store = {
     return changed;
   },
   setSound(on) { state.sound = !!on; persist(); },
+  setItemBoxes(on) { state.itemBoxes = !!on; persist(); },
+  setCinematic(on) { state.cinematic = !!on; persist(); },
+  setDayNight(mode) {
+    if (!DAY_NIGHT_MODES.includes(mode)) return false;
+    state.dayNight = mode;
+    persist();
+    return true;
+  },
+  careerProgress(trackId) {
+    return state.career[trackId]?.cleared || 0;
+  },
+  careerBest(trackId, stage) {
+    return state.career[trackId]?.best?.[stage] ?? null;
+  },
   recordRace(track, placement, time) {
     const base = PLACEMENT_PRIZES[placement - 1] ?? 0;
     const firstClear = state.completed[track.id] ? 0 : FIRST_CLEAR_BONUS;
@@ -174,6 +284,40 @@ export const store = {
     return {
       base, firstClear, diff, total, newBest, firstTime, prevBest,
       blueprints, podiumBlueprints, firstClearBlueprint
+    };
+  },
+  recordCareer(track, stage, placement, time) {
+    const stageNum = clampInt(stage, 1, CAREER_LEVELS, 1);
+    const isBoss = stageNum === CAREER_LEVELS;
+    const info = state.career[track.id] || { cleared: 0, best: {} };
+    const prior = clampInt(info.cleared, 0, CAREER_LEVELS, 0);
+    const cleared = isBoss ? placement === 1 : placement <= 3;
+    const sequential = stageNum === prior + 1;
+    const firstClear = cleared && sequential;
+    const bossBeaten = isBoss && firstClear;
+    const base = PLACEMENT_PRIZES[placement - 1] ?? 0;
+    const diff = DIFFICULTY_BONUS[track.difficulty] ?? 0;
+    const clearBonus = firstClear ? (isBoss ? 400 : 150 + stageNum * 40) : 0;
+    const total = base + diff + clearBonus;
+    const podiumBlueprints = placement === 1 ? 2 : placement <= 3 ? 1 : 0;
+    const clearBlueprints = firstClear ? (isBoss ? 2 : 1) : 0;
+    const blueprints = podiumBlueprints + clearBlueprints;
+    const prevBest = info.best?.[stageNum];
+    const newBest = !prevBest || time < prevBest;
+
+    const nextInfo = { cleared: prior, best: { ...(info.best || {}) } };
+    if (newBest) nextInfo.best[stageNum] = time;
+    if (firstClear) nextInfo.cleared = stageNum;
+    state.career[track.id] = nextInfo;
+    state.coins += total;
+    state.blueprints += blueprints;
+    state.races += 1;
+    if (placement === 1) state.wins += 1;
+    persist();
+    return {
+      base, diff, clearBonus, total, blueprints, cleared, firstClear, prior,
+      stage: stageNum, isBoss, bossBeaten, newBest, prevBest,
+      nextStage: cleared && stageNum < CAREER_LEVELS ? stageNum + 1 : null
     };
   },
   recordTrial(track, time) {

@@ -1,5 +1,8 @@
 // Turbo Town — app shell, menus, garage, shop, race wiring and results.
-import { TRACKS, CARS, CAR_ITEMS, ITEM_IDS, DIFFICULTY, LAPS, RACERS, FIRST_CLEAR_BONUS, PAINTS } from './data.js';
+import {
+  TRACKS, CARS, CAR_ITEMS, ITEM_IDS, DIFFICULTY, LAPS, RACERS, FIRST_CLEAR_BONUS,
+  PAINTS, HATS, CAREER_LEVELS, CAREER_BOSSES, MAX_CAR_STARS
+} from './data.js';
 import { makeThumbnail, formatTime } from './world.js';
 import { renderCarPreview } from './karts.js';
 import { store } from './store.js';
@@ -16,6 +19,7 @@ const FILTERS = [
   { id: 'all', label: 'All Tracks' }, { id: '1', label: 'Easy' }, { id: '2', label: 'Medium' },
   { id: '3', label: 'Hard' }, { id: 'cleared', label: '✓ Cleared' }
 ];
+const CAREER_STAGE_NAMES = ['Warm-Up', 'Slipstream', 'Apex Rush', 'Final Heat', 'Boss Showdown'];
 
 const sound = new SoundEngine(store.state.sound);
 const input = { left: false, right: false, gas: false, brake: false };
@@ -23,6 +27,7 @@ const thumbCache = new Map();
 let race = null;
 let raceTrack = null;
 let raceMode = 'race';
+let raceStage = null;
 let currentScreen = 'home';
 let trackFilter = 'all';
 let garageFocus = null;
@@ -30,7 +35,13 @@ let shopFocus = null;
 let thumbObserver = null;
 let appToastTimer = 0;
 let shopTimerId = 0;
-const hudCache = { place: '', lap: '', time: '', item: undefined, count: null, target: '', mode: '' };
+let introTimerId = 0;
+let starupTimerId = 0;
+let resultsNextStage = null;
+const hudCache = {
+  place: '', lap: '', time: '', item: undefined, count: null, target: '',
+  mode: '', stage: '', boxes: null
+};
 
 // ------------------------------------------------------------------
 // Small helpers
@@ -87,6 +98,8 @@ function syncSoundUi() {
   btn.textContent = on ? '🔊' : '🔇';
   btn.classList.toggle('off', !on);
   btn.setAttribute('aria-label', on ? 'Mute sound' : 'Unmute sound');
+  const sw = $('set-sound');
+  if (sw) sw.setAttribute('aria-checked', on ? 'true' : 'false');
   sound.setEnabled(on);
 }
 
@@ -100,9 +113,11 @@ function showScreen(name) {
   $('screens').scrollTop = 0;
   sound.soft();
   if (name === 'home') renderHome();
+  else if (name === 'career') renderCareer();
   else if (name === 'tracks') renderTracks();
   else if (name === 'garage') renderGarage();
   else if (name === 'shop') { store.ensureShopOffers(); updateShopTimer(); renderShop(); }
+  else if (name === 'settings') renderSettings();
 }
 
 // ------------------------------------------------------------------
@@ -144,6 +159,104 @@ function renderHome() {
 }
 
 // ------------------------------------------------------------------
+// CAREER (separate 5-stage ladder per location; stage 5 is a boss race)
+// ------------------------------------------------------------------
+function careerCardHTML(track) {
+  const cleared = store.careerProgress(track.id);
+  const done = cleared >= CAREER_LEVELS;
+  const nextStage = done ? null : cleared + 1;
+  const boss = CAREER_BOSSES[track.id] || { name: 'Boss' };
+  const activeBoss = nextStage === CAREER_LEVELS;
+  const ctaStage = done ? CAREER_LEVELS : nextStage;
+  const pips = Array.from({ length: CAREER_LEVELS }, (_, idx) => {
+    const stage = idx + 1;
+    const isBoss = stage === CAREER_LEVELS;
+    const unlocked = stage <= cleared + 1;
+    const isDone = stage <= cleared;
+    const isCur = !isDone && stage === nextStage;
+    const cls = `stage-pip${isDone ? ' done' : ''}${isCur ? ' current' : ''}${!unlocked ? ' locked' : ''}${isBoss ? ' boss' : ''}`;
+    const attr = unlocked ? `data-career="${track.id}" data-stage="${stage}"` : 'disabled';
+    const title = `${CAREER_STAGE_NAMES[idx]}${isBoss ? ` · Boss: ${boss.name}` : ''}`;
+    return `<button class="${cls}" ${attr} aria-label="Stage ${stage}: ${title}" title="${title}">${isBoss ? '👑' : stage}</button>`;
+  });
+  let cta;
+  if (done) cta = `<button class="career-start done" data-career="${track.id}" data-stage="${CAREER_LEVELS}">👑 Boss Rematch</button>`;
+  else if (activeBoss) cta = `<button class="career-start boss" data-career="${track.id}" data-stage="${CAREER_LEVELS}">👑 Boss Race</button>`;
+  else cta = `<button class="career-start" data-career="${track.id}" data-stage="${nextStage}">▶ Stage ${nextStage}</button>`;
+  return `<article class="career-card${done ? ' done' : ''}${activeBoss ? ' boss-active' : ''}" data-id="${track.id}">
+    <div class="career-top">
+      <button class="career-thumb" data-career="${track.id}" data-stage="${ctaStage}" aria-label="Play ${track.name} career stage ${ctaStage}">
+        <img data-src-track="${track.id}" alt="${track.name}">
+        <span class="ct-glow"></span>
+      </button>
+      <div class="career-info">
+        <h3>${track.name}</h3>
+        <div class="cc-env">${track.env}</div>
+        <p>${done ? 'All five stages cleared — boss defeated!' : `Next: Stage ${nextStage} · ${CAREER_STAGE_NAMES[nextStage - 1]}`}</p>
+        <div class="stage-pips">${pips}</div>
+      </div>
+    </div>
+    <div class="career-foot">
+      <div class="career-meta">
+        <span class="career-tag${done ? ' green' : ''}">${cleared}/${CAREER_LEVELS} stages</span>
+        <span class="career-tag ${activeBoss || done ? 'boss' : 'gold'}">👑 ${boss.name}</span>
+        ${activeBoss ? '<span class="career-tag boss">Faster boss · finish 1st</span>' : ''}
+      </div>
+      ${cta}
+    </div>
+  </article>`;
+}
+
+function hydrateCareerThumbs() {
+  const imgs = document.querySelectorAll('#career-list img[data-src-track]');
+  const load = (img) => {
+    const track = TRACKS.find(t => t.id === img.dataset.srcTrack);
+    if (!track) return;
+    img.dataset.srcTrack = '';
+    img.src = thumbUrl(track);
+  };
+  if (!('IntersectionObserver' in window)) { imgs.forEach(load); return; }
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting) { io.unobserve(e.target); load(e.target); }
+    }
+  }, { root: $('screens'), rootMargin: '280px 0px' });
+  imgs.forEach(img => io.observe(img));
+}
+
+function renderCareer() {
+  const totalStages = TRACKS.length * CAREER_LEVELS;
+  const clearedTotal = TRACKS.reduce((n, t) => n + Math.min(CAREER_LEVELS, store.careerProgress(t.id)), 0);
+  const bosses = TRACKS.filter(t => store.careerProgress(t.id) >= CAREER_LEVELS).length;
+  $('career-summary').innerHTML = `<div class="cs-copy">
+      <b>Career Ladder</b>
+      <span>Each location has 5 progressive stages. Beat the boss on stage 5 to conquer it.</span>
+    </div>
+    <div class="cs-badges">
+      <div class="cs-badge"><b>${clearedTotal}/${totalStages}</b><span>Stages</span></div>
+      <div class="cs-badge"><b>${bosses}/${TRACKS.length}</b><span>Bosses</span></div>
+    </div>`;
+  $('career-list').innerHTML = TRACKS.map(careerCardHTML).join('');
+  hydrateCareerThumbs();
+}
+
+// ------------------------------------------------------------------
+// SETTINGS
+// ------------------------------------------------------------------
+function renderSettings() {
+  document.querySelectorAll('#set-daynight button').forEach(b => {
+    b.classList.toggle('active', b.dataset.daynight === store.state.dayNight);
+  });
+  const setSw = (id, on) => {
+    const el = $(id);
+    if (el) el.setAttribute('aria-checked', on ? 'true' : 'false');
+  };
+  setSw('set-itemboxes', store.state.itemBoxes);
+  setSw('set-cinematic', store.state.cinematic);
+  setSw('set-sound', store.state.sound);
+}
+
+// ------------------------------------------------------------------
 // TRACKS
 // ------------------------------------------------------------------
 function trackCardHTML(track) {
@@ -169,7 +282,7 @@ function trackCardHTML(track) {
         <span class="meta-pill dim">${LAPS} laps</span>
       </div>
       <div class="track-foot">
-        <span class="track-mode-hint">Auto-drive on · steer to swerve</span>
+        <span class="track-mode-hint">Auto-drive on · manual steering</span>
         <div class="track-actions">
           <button class="btn btn-trial" data-trial="${track.id}">⏱ Trial</button>
           <button class="btn btn-race" data-race="${track.id}">Race ▶</button>
@@ -253,6 +366,34 @@ function renderGarage() {
     const c2 = p.body2 || baseCar.palette.body2;
     return `<button class="paint-swatch${selected ? ' selected' : ''}${p.id === 'stock' ? ' stock' : ''}" data-paint="${p.id}" style="--c1:${c1};--c2:${c2};--cglow:${p.glow || baseCar.palette.glow}" aria-label="${p.name} paint" title="${p.name}">${p.id === 'stock' ? '★' : ''}</button>`;
   }).join('');
+
+  // Cosmetic hats.
+  const currentHat = store.hatOf(garageFocus);
+  const hatDef = HATS.find(h => h.id === currentHat) || HATS[0];
+  $('hat-name').textContent = `${hatDef.icon} ${hatDef.name}`;
+  $('hat-picker').innerHTML = HATS.map(h => `
+    <button class="hat-option${h.id === currentHat ? ' selected' : ''}" data-hat="${h.id}" aria-label="${h.name}" title="${h.name}">
+      <span class="ho-ic" aria-hidden="true">${h.icon}</span><span>${h.name}</span>
+    </button>`).join('');
+
+  // Explicit star-up panel (stars never arrive automatically).
+  const stars = store.getStars(garageFocus);
+  const starCost = store.starUpCost(garageFocus);
+  $('garage-stars-pips').innerHTML = Array.from({ length: MAX_CAR_STARS }, (_, i) =>
+    `<span class="${i < stars ? '' : 'off'}">★</span>`).join('');
+  const note = $('garage-stars-note');
+  const starBtn = $('btn-starup');
+  if (starCost == null) {
+    note.textContent = `Fully starred at Lv ${MAX_CAR_STARS}! Every stat has its maximum star bonus.`;
+    starBtn.textContent = '★ Maxed';
+    starBtn.disabled = true;
+  } else {
+    const canPay = store.state.coins >= starCost;
+    note.textContent = `Lv ${stars}/${MAX_CAR_STARS} · Next Star Up costs 🪙 ${starCost.toLocaleString('en-US')} and boosts every stat.${canPay ? '' : ' Not enough coins yet.'}`;
+    starBtn.textContent = `⭐ Star Up · 🪙 ${starCost.toLocaleString('en-US')}`;
+    starBtn.disabled = false;
+  }
+
   $('garage-grid').innerHTML = CARS.map(c => {
     const owned = store.isOwned(c.id);
     const equipped = store.state.car === c.id;
@@ -269,6 +410,51 @@ function renderGarage() {
       renderCarPreview(cv, store.car(cv.dataset.car), { angle: -0.5 });
     });
   });
+}
+
+function closeStarUpFx() {
+  clearTimeout(starupTimerId);
+  starupTimerId = 0;
+  $('starup-fx').classList.add('hidden');
+}
+
+function showStarUpFx(carName, stars) {
+  const fx = $('starup-fx');
+  const sparkles = $('starup-sparkles');
+  const glyphs = ['⭐', '✨', '🌟', '💫', '✦', '⭐'];
+  sparkles.innerHTML = Array.from({ length: 30 }, (_, i) => {
+    const top = 12 + Math.random() * 76;
+    const left = 4 + Math.random() * 92;
+    const size = 16 + Math.round(Math.random() * 28);
+    const delay = (Math.random() * 0.7).toFixed(2);
+    return `<span style="top:${top}%;left:${left}%;font-size:${size}px;animation-delay:${delay}s">${glyphs[i % glyphs.length]}</span>`;
+  }).join('');
+  $('starup-level').textContent = `★ Lv ${stars}`;
+  $('starup-note').innerHTML = `<b>${carName}</b> powered up! Every stat +0.4 stars.`;
+  fx.classList.remove('hidden');
+  // Retrigger the entrance animations.
+  const panel = fx.querySelector('.starup-panel');
+  if (panel) { panel.style.animation = 'none'; void panel.offsetWidth; panel.style.animation = ''; }
+  clearTimeout(starupTimerId);
+  starupTimerId = setTimeout(closeStarUpFx, 4200);
+}
+
+function doStarUp() {
+  if (!garageFocus) return;
+  const carName = store.car(garageFocus).name;
+  const res = store.starUpCar(garageFocus);
+  if (!res.ok) {
+    sound.deny();
+    if (res.reason === 'coins') {
+      showAppToast(`You need ${(res.cost - store.state.coins).toLocaleString('en-US')} more coins for Star Up — race and clear stages to earn more!`);
+    }
+    return;
+  }
+  updateCoins(true);
+  sound.buy();
+  sound.coin?.();
+  renderGarage();
+  showStarUpFx(carName, res.stars);
 }
 
 function onGarageClick(e) {
@@ -423,12 +609,51 @@ function setItemButton(item, color, name) {
   }
 }
 
+function hideTrackIntro() {
+  clearTimeout(introTimerId);
+  introTimerId = 0;
+  const el = $('track-intro');
+  if (el) el.classList.add('hidden');
+}
+
+function showTrackIntro(track) {
+  clearTimeout(introTimerId);
+  const el = $('track-intro');
+  const img = $('ti-img');
+  const url = thumbUrl(track);
+  if (url) img.src = url; else img.removeAttribute('src');
+  const boss = CAREER_BOSSES[track.id];
+  if (raceMode === 'career') {
+    $('ti-eyebrow').textContent = raceStage === CAREER_LEVELS
+      ? `CAREER · BOSS STAGE ${raceStage}/${CAREER_LEVELS}`
+      : `CAREER · STAGE ${raceStage}/${CAREER_LEVELS} · ${CAREER_STAGE_NAMES[raceStage - 1]}`;
+    $('ti-sub').textContent = raceStage === CAREER_LEVELS
+      ? `👑 ${boss?.name || 'Boss'} · ${track.env} · 3 laps`
+      : `${track.env} · ${DIFFICULTY[track.difficulty].label} · 3 laps`;
+  } else if (raceMode === 'trial') {
+    $('ti-eyebrow').textContent = 'TIME TRIAL · SOLO RUN';
+    $('ti-sub').textContent = `🎯 Beat ${formatTime(track.targetTime)} · ${track.env}`;
+  } else {
+    $('ti-eyebrow').textContent = `QUICK RACE · ${DIFFICULTY[track.difficulty].label.toUpperCase()}`;
+    $('ti-sub').textContent = `${track.env} · ${LAPS} laps`;
+  }
+  $('ti-name').textContent = track.name;
+  el.classList.remove('hidden');
+  el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  const zoomImg = $('ti-img');
+  zoomImg.style.animation = 'none'; void zoomImg.offsetWidth; zoomImg.style.animation = '';
+}
+
 function resetHud() {
-  hudCache.place = ''; hudCache.lap = ''; hudCache.time = ''; hudCache.item = undefined; hudCache.count = null; hudCache.target = ''; hudCache.mode = '';
+  hudCache.place = ''; hudCache.lap = ''; hudCache.time = ''; hudCache.item = undefined;
+  hudCache.count = null; hudCache.target = ''; hudCache.mode = ''; hudCache.stage = ''; hudCache.boxes = null;
   $('hud-pos').textContent = raceMode === 'trial' ? 'SOLO' : '6th';
   $('hud-pos-total').textContent = raceMode === 'trial' ? '' : '/ 6';
   $('hud-lap').textContent = `LAP 1/${LAPS}`; $('hud-time').textContent = '0:00.00';
   $('hud-target').classList.toggle('hidden', raceMode !== 'trial');
+  $('hud-stage').classList.add('hidden');
+  $('hud-stage').classList.remove('boss');
+  $('race-layer').classList.remove('no-items');
   setItemButton(null);
   $('countdown').classList.remove('show'); $('countdown').textContent = '';
   $('banner').classList.remove('show'); $('banner').textContent = '';
@@ -442,6 +667,8 @@ function showCountdown(text) {
 }
 
 function updateHud(h) {
+  // The track card stays up for the whole intro state, then gives way to the countdown.
+  if (h.state !== 'intro' && !$('track-intro').classList.contains('hidden')) hideTrackIntro();
   if (h.state === 'countdown') {
     const n = Math.ceil(Math.max(0, h.countdown));
     if (n > 0 && n !== hudCache.count) { hudCache.count = n; showCountdown(String(n)); }
@@ -450,10 +677,29 @@ function updateHud(h) {
     $('countdown').classList.remove('show');
   }
   const trial = h.mode === 'trial';
+  const career = h.mode === 'career';
   if (hudCache.mode !== h.mode) {
     hudCache.mode = h.mode;
     $('race-layer').classList.toggle('trial-mode', trial);
     $('hud-target').classList.toggle('hidden', !trial);
+  }
+  if (h.boxesEnabled !== hudCache.boxes) {
+    hudCache.boxes = h.boxesEnabled;
+    $('race-layer').classList.toggle('no-items', !h.boxesEnabled);
+  }
+  if (career) {
+    const stageText = h.isBoss ? '👑 BOSS STAGE' : `STAGE ${h.stage}/${CAREER_LEVELS}`;
+    if (hudCache.stage !== stageText) {
+      hudCache.stage = stageText;
+      const el = $('hud-stage');
+      el.textContent = stageText;
+      el.classList.remove('hidden');
+      el.classList.toggle('boss', !!h.isBoss);
+    }
+  } else if (hudCache.stage !== '') {
+    hudCache.stage = '';
+    $('hud-stage').classList.add('hidden');
+    $('hud-stage').classList.remove('boss');
   }
   if (trial) {
     if (hudCache.place !== 'SOLO') {
@@ -502,17 +748,24 @@ function destroyRace() {
     try { race.destroy(); } catch (err) {}
     race = null;
   }
+  hideTrackIntro();
   clearInputs();
   sound.engineStop?.();
 }
 
 function buildRace(track) {
   try {
+    const careerOpts = raceMode === 'career' ? { stage: raceStage } : null;
     race = new Race({
       canvas: $('race-canvas'), minimap: $('minimap'), track, car: store.car(), sound, input,
-      mode: raceMode, onHud: updateHud, onToast: raceToast, onBanner: raceBanner, onFinish: handleFinish
+      mode: raceMode, career: careerOpts,
+      itemBoxes: store.state.itemBoxes,
+      cinematic: store.state.cinematic,
+      dayNight: store.state.dayNight,
+      onHud: updateHud, onToast: raceToast, onBanner: raceBanner, onFinish: handleFinish
     });
     resetHud();
+    showTrackIntro(track);
     race.start();
     $('loading-overlay').classList.add('hidden');
   } catch (err) {
@@ -523,23 +776,30 @@ function buildRace(track) {
   }
 }
 
-function startRace(trackId, mode = 'race') {
+function startRace(trackId, mode = 'race', stage = null) {
   const track = TRACKS.find(t => t.id === trackId);
   if (!track) return;
   sound.unlock(); sound.click();
   destroyRace();
   raceTrack = track;
-  raceMode = mode === 'trial' ? 'trial' : 'race';
+  raceMode = mode === 'trial' ? 'trial' : mode === 'career' ? 'career' : 'race';
+  raceStage = raceMode === 'career' ? Math.max(1, Math.min(CAREER_LEVELS, Math.floor(+stage || 1))) : null;
   $('results-layer').classList.add('hidden');
   $('pause-overlay').classList.add('hidden');
   $('loading-title').textContent = raceMode === 'trial'
     ? `Time Trial · ${track.name} (beat ${formatTime(track.targetTime)})`
-    : `Loading ${track.name}...`;
+    : raceMode === 'career'
+      ? `Career · ${track.name} · Stage ${raceStage}/${CAREER_LEVELS}${raceStage === CAREER_LEVELS ? ' · BOSS' : ''}`
+      : `Loading ${track.name}...`;
   $('loading-sub').textContent = raceMode === 'trial'
     ? 'Solo run — no rivals, no power-ups, pure driving'
-    : 'Auto-drive enabled — you steer and fire items';
+    : `Auto-drive on · manual steering${store.state.itemBoxes ? ' · items on' : ' · item boxes off'}${store.state.cinematic ? ' · cinematic camera' : ''}`;
   $('loading-overlay').classList.remove('hidden');
-  $('pause-track').textContent = raceMode === 'trial' ? `Time Trial · ${track.name}` : track.name;
+  $('pause-track').textContent = raceMode === 'trial'
+    ? `Time Trial · ${track.name}`
+    : raceMode === 'career'
+      ? `Career Stage ${raceStage}/${CAREER_LEVELS} · ${track.name}`
+      : track.name;
   $('race-layer').classList.remove('hidden');
   $('race-layer').classList.toggle('trial-mode', raceMode === 'trial');
   clearInputs(); resetHud();
@@ -576,18 +836,20 @@ function resumeRace() {
 function restartRace() {
   const id = raceTrack?.id;
   if (!id) return;
-  const mode = raceMode;
+  const mode = raceMode, stage = raceStage;
   leaveRace();
-  startRace(id, mode);
+  startRace(id, mode, stage);
 }
 
 function quitRace() {
   const id = raceTrack?.id;
+  const mode = raceMode;
   leaveRace();
-  showScreen('tracks');
+  showScreen(mode === 'career' ? 'career' : 'tracks');
   if (id) {
     requestAnimationFrame(() => {
-      const card = document.querySelector(`.track-card[data-id="${id}"]`);
+      const sel = mode === 'career' ? `.career-card[data-id="${id}"]` : `.track-card[data-id="${id}"]`;
+      const card = document.querySelector(sel);
       if (card) card.scrollIntoView({ block: 'center' });
     });
   }
@@ -597,10 +859,10 @@ function quitRace() {
 // RESULTS
 // ------------------------------------------------------------------
 function handleFinish(result) {
-  const trial = result.mode === 'trial';
-  const rewards = trial
-    ? store.recordTrial(result.track, result.time)
-    : store.recordRace(result.track, result.placement, result.time);
+  let rewards;
+  if (result.mode === 'trial') rewards = store.recordTrial(result.track, result.time);
+  else if (result.mode === 'career') rewards = store.recordCareer(result.track, result.stage, result.placement, result.time);
+  else rewards = store.recordRace(result.track, result.placement, result.time);
   destroyRace();
   $('race-layer').classList.add('hidden');
   $('pause-overlay').classList.add('hidden');
@@ -624,6 +886,61 @@ function renderResults(result, rewards) {
   const medal = $('results-medal');
   $('results-time').textContent = formatTime(result.time);
   const bestChip = $('results-best-chip');
+  resultsNextStage = null;
+  $('btn-again').textContent = '↻ Race Again';
+  $('btn-change').textContent = '🏁 Change Track';
+
+  if (result.mode === 'career') {
+    const place = result.placement;
+    const cleared = rewards.cleared;
+    const isBoss = rewards.isBoss;
+    const bossName = result.bossName || CAREER_BOSSES[result.track.id]?.name || 'Boss';
+    if (cleared) {
+      medal.textContent = place === 1 ? '🏆' : place === 2 ? '🥈' : '🥉';
+      medal.className = 'medal' + (place === 2 ? ' silver' : place === 3 ? ' bronze' : '');
+      $('results-title').textContent = isBoss ? 'Boss Defeated!' : `${ordinal(place)} Place!`;
+    } else {
+      medal.textContent = isBoss ? '👑' : '💥';
+      medal.className = 'medal plain';
+      $('results-title').textContent = 'Stage Failed';
+    }
+    $('results-sub').textContent = `${result.track.name} · Career Stage ${result.stage}/${CAREER_LEVELS}${isBoss ? ` · 👑 ${bossName}` : ''}`;
+    bestChip.classList.toggle('hidden', !(rewards.firstClear || rewards.newBest));
+    bestChip.textContent = rewards.bossBeaten ? 'BOSS BEATEN!' : rewards.firstClear ? 'STAGE CLEAR!' : 'NEW BEST!';
+    $('results-rewards').innerHTML = rewardRowsHTML([
+      { label: `${ordinal(place)} place finish`, value: rewards.base },
+      { label: `Difficulty bonus · ${DIFFICULTY[result.track.difficulty].label}`, value: rewards.diff, zeroText: '+0' },
+      {
+        label: isBoss ? 'Boss victory bonus' : 'Stage clear bonus', value: rewards.clearBonus,
+        zeroText: !cleared ? (isBoss ? 'Finish 1st to clear' : 'Finish top 3 to clear') : 'Already cleared'
+      },
+      { label: 'Blueprints earned', raw: rewards.blueprints ? `+${rewards.blueprints} 📐` : 'None', zero: rewards.blueprints <= 0 }
+    ]);
+    $('results-total').textContent = `+${rewards.total.toLocaleString('en-US')}`;
+    let note;
+    if (cleared && rewards.nextStage) {
+      note = `Stage ${result.stage} cleared! Next up: Stage ${rewards.nextStage}${rewards.nextStage === CAREER_LEVELS ? ' · 👑 Boss Showdown' : ` · ${CAREER_STAGE_NAMES[rewards.nextStage - 1]}`}.`;
+    } else if (cleared && isBoss) {
+      note = `You defeated ${bossName} and conquered ${result.track.name} in Career!`;
+    } else if (cleared) {
+      note = 'Stage cleared! Keep climbing the career ladder.';
+    } else {
+      note = `Finish ${isBoss ? '1st' : 'in the top 3'} to clear this stage. Career progress is separate from Quick Race.`;
+    }
+    $('results-board').innerHTML = `<div class="board-title">${isBoss ? '👑 Boss Race Results' : 'Career Stage Results'}</div>` + result.standings.map(s => `
+      <div class="board-row${s.isPlayer ? ' me' : ''}">
+        <span class="br-pos">${s.place}</span>
+        <span class="br-dot" style="background:${s.color}"></span>
+        <span class="br-name">${s.isPlayer ? 'You' : `${s.isBoss ? '👑 ' : ''}${s.name}`}</span>
+        <span class="br-time">${formatTime(s.time)}</span>
+      </div>`).join('') + `<div class="board-note">${note}</div>`;
+    resultsNextStage = cleared && rewards.nextStage ? rewards.nextStage : null;
+    $('btn-again').textContent = resultsNextStage
+      ? `▶ Next Stage (${resultsNextStage})`
+      : cleared && isBoss ? '👑 Boss Rematch' : '↻ Retry Stage';
+    $('btn-change').textContent = '🏆 Career';
+    return;
+  }
 
   if (result.mode === 'trial') {
     const beat = rewards.beat;
@@ -686,9 +1003,11 @@ function bindInputs() {
     sound.unlock();
     store.setSound(!store.state.sound);
     syncSoundUi();
+    if (currentScreen === 'settings') renderSettings();
     if (race) sound.engineStart?.();
     sound.click();
   });
+  $('settings-btn').addEventListener('click', () => { sound.click(); showScreen('settings'); });
 
   $('bottom-nav').addEventListener('click', (e) => {
     const btn = e.target.closest('.nav-btn');
@@ -704,6 +1023,17 @@ function bindInputs() {
   $('home-tracks').addEventListener('click', (e) => {
     const card = e.target.closest('[data-race]');
     if (card) startRace(card.dataset.race);
+  });
+
+  // Career
+  $('career-list').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-career]');
+    if (!btn || btn.disabled) return;
+    const trackId = btn.dataset.career;
+    const stage = +(btn.dataset.stage || 1);
+    const cleared = store.careerProgress(trackId);
+    if (stage > cleared + 1) { sound.deny(); showAppToast('Clear the previous stage first!'); return; }
+    startRace(trackId, 'career', stage);
   });
 
   // Tracks
@@ -731,7 +1061,53 @@ function bindInputs() {
       renderGarage();
     }
   });
+  $('hat-picker').addEventListener('click', (e) => {
+    const opt = e.target.closest('[data-hat]');
+    if (!opt || !garageFocus) return;
+    if (store.setHat(garageFocus, opt.dataset.hat)) {
+      sound.select();
+      renderGarage();
+    }
+  });
+  $('btn-starup').addEventListener('click', () => {
+    sound.unlock();
+    doStarUp();
+  });
+  $('starup-close').addEventListener('click', () => { sound.click(); closeStarUpFx(); });
+  $('starup-fx').addEventListener('click', (e) => {
+    if (e.target === $('starup-fx') || e.target.classList.contains('starup-rays')) closeStarUpFx();
+  });
   $('shop-list').addEventListener('click', onShopClick);
+
+  // Settings
+  $('set-daynight').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-daynight]');
+    if (!btn) return;
+    store.setDayNight(btn.dataset.daynight);
+    sound.select();
+    renderSettings();
+    const label = btn.dataset.daynight === 'night' ? 'Night — headlights on!' : btn.dataset.daynight === 'day' ? 'Day' : 'Cycle — day fades into night';
+    showAppToast(`Lighting: ${label}`);
+  });
+  $('set-itemboxes').addEventListener('click', () => {
+    store.setItemBoxes(!store.state.itemBoxes);
+    sound.click();
+    renderSettings();
+    showAppToast(store.state.itemBoxes ? 'Item boxes enabled in races' : 'Item boxes disabled in races');
+  });
+  $('set-cinematic').addEventListener('click', () => {
+    store.setCinematic(!store.state.cinematic);
+    sound.click();
+    renderSettings();
+    showAppToast(store.state.cinematic ? 'Cinematic camera on (Time Trials stay standard)' : 'Cinematic camera off');
+  });
+  $('set-sound').addEventListener('click', () => {
+    sound.unlock();
+    store.setSound(!store.state.sound);
+    syncSoundUi();
+    renderSettings();
+    if (store.state.sound) sound.click();
+  });
 
   // Race controls
   bindHold($('btn-left'), () => { input.left = true; }, () => { input.left = false; });
@@ -751,8 +1127,16 @@ function bindInputs() {
   $('btn-quit').addEventListener('click', quitRace);
 
   // Results
-  $('btn-again').addEventListener('click', () => { if (raceTrack) { hideResults(); startRace(raceTrack.id, raceMode); } });
-  $('btn-change').addEventListener('click', () => { hideResults(); sound.click(); showScreen('tracks'); });
+  $('btn-again').addEventListener('click', () => {
+    if (!raceTrack) return;
+    hideResults();
+    if (raceMode === 'career') startRace(raceTrack.id, 'career', resultsNextStage || raceStage || 1);
+    else startRace(raceTrack.id, raceMode, raceStage);
+  });
+  $('btn-change').addEventListener('click', () => {
+    hideResults(); sound.click();
+    showScreen(raceMode === 'career' ? 'career' : 'tracks');
+  });
   $('btn-results-garage').addEventListener('click', () => { hideResults(); shopFocus = null; showScreen('garage'); });
 
   // Keyboard
@@ -824,12 +1208,14 @@ async function boot() {
 
 // Debug / test hooks.
 window.__turbo = {
-  store, input, TRACKS, CARS, PAINTS,
+  store, input, TRACKS, CARS, PAINTS, HATS, CAREER_BOSSES, CAREER_LEVELS, MAX_CAR_STARS,
   get race() { return race; },
   get raceMode() { return raceMode; },
+  get raceStage() { return raceStage; },
   get screen() { return currentScreen; },
   startRace, showScreen, pauseRace, resumeRace, quitRace, restartRace, buildRace,
-  renderGarage, renderShop, updateShopTimer
+  renderGarage, renderShop, renderCareer, renderSettings, updateShopTimer,
+  doStarUp, showStarUpFx, hideTrackIntro
 };
 
 boot();

@@ -37,6 +37,13 @@ export const ITEM_IDS = Object.keys(CAR_ITEMS);
 
 export const SHOP_REFRESH_MS = 4 * 60 * 1000;
 
+// Career mode: every location has 5 progressive stages. Stage 5 is a boss race.
+export const CAREER_LEVELS = 5;
+export const CAREER_AI_SCALE = [0.86, 0.91, 0.96, 1.01, 1.08];
+export const MAX_CAR_STARS = 5;
+export const STAR_BASE_COST = 400;
+export const STAR_COST_STEP = 350;
+
 // Garage paint jobs. `stock` keeps each kart's original palette.
 export const PAINTS = [
   { id: 'stock', name: 'Stock', body: null },
@@ -49,7 +56,34 @@ export const PAINTS = [
   { id: 'violet', name: 'Violet', body: '#8A5CFF', body2: '#4E24C4', accent: '#FFD166', glow: '#B28CFF' },
   { id: 'pink', name: 'Bubblegum', body: '#FF5FA8', body2: '#C32470', accent: '#FFFFFF', glow: '#FF8CC6' },
   { id: 'midnight', name: 'Midnight', body: '#2B3358', body2: '#11162E', accent: '#00F5FF', glow: '#6FE8FF' },
-  { id: 'pearl', name: 'Pearl', body: '#F4F6FF', body2: '#B9C2DF', accent: '#FF4D8D', glow: '#DCE7FF' }
+  { id: 'pearl', name: 'Pearl', body: '#F4F6FF', body2: '#B9C2DF', accent: '#FF4D8D', glow: '#DCE7FF' },
+  { id: 'mint', name: 'Mint', body: '#7FF5C8', body2: '#25B889', accent: '#FFFFFF', glow: '#9BFFE0' },
+  { id: 'coral', name: 'Coral', body: '#FF7A6E', body2: '#C43E46', accent: '#FFE79A', glow: '#FF9E93' },
+  { id: 'indigo', name: 'Indigo', body: '#3B3F9E', body2: '#1C1E63', accent: '#FFD166', glow: '#7B82FF' },
+  { id: 'gold', name: 'Gold Rush', body: '#F6C344', body2: '#A56B12', accent: '#FFFFFF', glow: '#FFE27A' },
+  { id: 'emerald', name: 'Emerald', body: '#1FBF75', body2: '#0B7047', accent: '#FFF176', glow: '#5CFFB0' },
+  { id: 'cyan', name: 'Cyan', body: '#29D9F2', body2: '#0B84B5', accent: '#FFFFFF', glow: '#7DF4FF' },
+  { id: 'magenta', name: 'Magenta', body: '#F03CCF', body2: '#931B8C', accent: '#FFE066', glow: '#FF7AE8' },
+  { id: 'peach', name: 'Peach', body: '#FFB38A', body2: '#D96B55', accent: '#FFF3D6', glow: '#FFD1B0' },
+  { id: 'arctic', name: 'Arctic', body: '#C9F1FF', body2: '#69B7E8', accent: '#FF5FA2', glow: '#B8F4FF' },
+  { id: 'graphite', name: 'Graphite', body: '#4A4F63', body2: '#1E2230', accent: '#FF8A3C', glow: '#FFB36B' },
+  { id: 'rosegold', name: 'Rose Gold', body: '#F2A0B5', body2: '#A64F72', accent: '#FFF0D0', glow: '#FFC4D6' },
+  { id: 'ultraviolet', name: 'Ultraviolet', body: '#6A2CFF', body2: '#2A0E8A', accent: '#00FFD5', glow: '#B56BFF' }
+];
+
+// Cosmetic car hats. Drawn on the roof of every kart, preview and shop card.
+export const HATS = [
+  { id: 'none', name: 'No Hat', icon: '🚫' },
+  { id: 'cap', name: 'Racer Cap', icon: '🧢' },
+  { id: 'crown', name: 'Crown', icon: '👑' },
+  { id: 'tophat', name: 'Top Hat', icon: '🎩' },
+  { id: 'propeller', name: 'Propeller', icon: '🚁' },
+  { id: 'bunny', name: 'Bunny Ears', icon: '🐰' },
+  { id: 'halo', name: 'Halo', icon: '😇' },
+  { id: 'horns', name: 'Horns', icon: '😈' },
+  { id: 'wizard', name: 'Wizard Hat', icon: '🧙' },
+  { id: 'party', name: 'Party Hat', icon: '🥳' },
+  { id: 'antenna', name: 'Alien Antenna', icon: '📡' }
 ];
 
 export function paintById(id) {
@@ -307,6 +341,24 @@ const ALL_TRACKS = [
 // themed environments stay available in the data as bonus scenery for tests.
 export const TRACKS = ALL_TRACKS.filter(t => t.playable !== false);
 export const EXTRA_TRACKS = ALL_TRACKS.filter(t => t.playable === false);
+
+// Boss rivals for stage 5 of each location's career ladder.
+export const CAREER_BOSSES = {
+  playground: { name: 'Baron Burnout', style: 'racer', color: '#FF3D77', accent: '#FFE066', number: 99, hat: 'cap' },
+  jungle: { name: 'Mamba Miko', style: 'truck', color: '#2FA45A', accent: '#FFE066', number: 66, hat: 'horns' },
+  northpole: { name: 'Frost Queen', style: 'sovereign', color: '#8FE3FF', accent: '#FFFFFF', number: 1, hat: 'crown' },
+  haunted: { name: 'Boo Baron', style: 'ghost', color: '#6D4AC0', accent: '#82F29A', number: 13, hat: 'wizard' },
+  candyland: { name: 'Sugar Rush', style: 'bug', color: '#FF5FA2', accent: '#FFF176', number: 5, hat: 'party' },
+  desert: { name: 'Dune Raider', style: 'truck', color: '#D9822B', accent: '#FFE066', number: 21, hat: 'cap' },
+  space: { name: 'Commander Nova', style: 'futuristic', color: '#31E6FF', accent: '#FF4FD8', number: 7, hat: 'antenna' },
+  arcade: { name: 'Pixel King', style: 'hyper', color: '#FF2BD6', accent: '#00F5FF', number: 64, hat: 'crown' },
+  museum: { name: 'Curator Chaos', style: 'racer', color: '#8A2435', accent: '#D9A441', number: 8, hat: 'tophat' },
+  underwater: { name: 'Captain Coral', style: 'bug', color: '#FF7E6B', accent: '#9BEFE0', number: 3, hat: 'bunny' },
+  volcano: { name: 'Magma Max', style: 'dragon', color: '#FF5A1A', accent: '#FFD23F', number: 66, hat: 'horns' },
+  future: { name: 'Neon Overlord', style: 'quantum', color: '#00F0FF', accent: '#FF3DF2', number: 1, hat: 'crown' },
+  cyberharbor: { name: 'Harbor Phantom', style: 'quantum', color: '#00FFD5', accent: '#FF3D9A', number: 77, hat: 'propeller' },
+  skyway: { name: 'Sky Marshal', style: 'mech', color: '#C084FC', accent: '#FFD166', number: 9, hat: 'halo' }
+};
 
 export const DIFFICULTY = {
   1: { label: 'Easy', color: '#2BB673', bg: '#E4F7EC' },

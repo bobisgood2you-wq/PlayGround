@@ -1,5 +1,8 @@
 // Race engine: physics, AI, items, effects, camera, rendering.
-import { CAR_ITEMS, RIVALS, LAPS, RACERS, WORLD } from './data.js';
+import {
+  CAR_ITEMS, RIVALS, LAPS, RACERS, WORLD,
+  CAREER_LEVELS, CAREER_AI_SCALE, CAREER_BOSSES
+} from './data.js';
 import { makeWorldCanvas, pointAt, nearestSample, formatTime } from './world.js';
 import { drawKart } from './karts.js';
 import { TAU, rr } from './artkit.js';
@@ -35,8 +38,15 @@ export class Race {
     this.onToast = opts.onToast || (() => {});
     this.onBanner = opts.onBanner || (() => {});
     this.onFinish = opts.onFinish || (() => {});
-    this.mode = opts.mode === 'trial' ? 'trial' : 'race';
+    this.mode = opts.mode === 'trial' ? 'trial' : opts.mode === 'career' ? 'career' : 'race';
     this.trial = this.mode === 'trial';
+    this.career = this.mode === 'career' && opts.career ? opts.career : null;
+    this.stage = this.career ? Math.max(1, Math.min(CAREER_LEVELS, opts.career.stage || 1)) : null;
+    this.isBoss = this.mode === 'career' && this.stage === CAREER_LEVELS;
+    this.boxesEnabled = !this.trial && opts.itemBoxes !== false;
+    this.dayNightMode = opts.dayNight || 'day';
+    this.cinematic = opts.cinematic === true && !this.trial;
+    this.night = this.dayNightMode === 'night' ? 1 : 0;
 
     const built = makeWorldCanvas(this.track);
     this.world = built.canvas;
@@ -44,8 +54,11 @@ export class Race {
     this.L = this.geom.length;
     this.half = this.geom.width / 2;
     this.totalDist = this.L * LAPS;
+    this.buildBarrierRuns();
 
-    this.state = 'countdown';
+    this.state = 'intro';
+    this.intro = opts.intro === false ? 0 : 1.65;
+    if (this.intro <= 0) this.state = 'countdown';
     this.countdown = 3.0;
     this.lastCount = 4;
     this.time = 0;
@@ -61,7 +74,7 @@ export class Race {
     this.particles = [];
     this.floaters = [];
 
-    this.zoom = 0.9;
+    this.zoom = 0.9; this.baseZoom = 0.9; this.camAngle = 0;
     this.w = 400; this.h = 700; this.dpr = 1; this.mw = 114; this.mh = 78;
     this.cam = { x: 0, y: 0 };
     this.shake = 0;
@@ -85,6 +98,21 @@ export class Race {
 
   _mod(v) { v %= this.L; return v < 0 ? v + this.L : v; }
 
+  buildBarrierRuns() {
+    const S = this.geom.samples, n = this.geom.n;
+    const runs = [];
+    let cur = null;
+    for (let i = 0; i < n; i++) {
+      // Guardrails hug every corner, plus short protective stretches on straights.
+      const on = Math.abs(S[i].curv) > 0.00055 || (i % 128) < 44;
+      if (on) {
+        if (!cur) { cur = [i, i]; runs.push(cur); }
+        else cur[1] = i;
+      } else cur = null;
+    }
+    this.barrierRuns = runs;
+  }
+
   buildKarts(car, difficulty) {
     const g = this.geom, step = g.step, half = this.half;
     const gridLat = half * 0.34;
@@ -93,20 +121,28 @@ export class Race {
     const D = difficulty === 3 ? 0.995 : difficulty === 2 ? 0.965 : 0.925;
     const playerMax = 372 + car.stats.speed * 8;
     const startHint = (dist) => Math.floor(this._mod(dist) / step) % g.n;
+    const careerScale = this.career ? CAREER_AI_SCALE[this.stage - 1] : 1;
+    const bossSpec = this.isBoss ? CAREER_BOSSES[this.track.id] : null;
 
     this.karts = [];
     if (!this.trial) {
       for (let i = 0; i < RACERS - 1; i++) {
-        const r = RIVALS[i], slot = slots[i];
+        const isBoss = !!bossSpec && i === 0;
+        const r = isBoss
+          ? { name: bossSpec.name, style: bossSpec.style, number: bossSpec.number, color: bossSpec.color, accent: bossSpec.accent, hat: bossSpec.hat }
+          : RIVALS[i];
+        const slot = slots[i];
         const carObj = {
-          id: 'rival' + i, name: r.name, style: r.style, number: r.number,
-          palette: { body: r.color, body2: shade(r.color, -0.28), roof: '#FFF3DC', accent: r.accent, glass: '#1A2140', glow: r.accent }
+          id: 'rival' + i, name: r.name, style: r.style, number: r.number, hat: r.hat || 'none',
+          palette: { body: r.color, body2: shade(r.color, -0.28), roof: isBoss ? '#FFF0B0' : '#FFF3DC', accent: r.accent, glass: '#1A2140', glow: r.accent }
         };
-        const baseMax = 412 * D * AI_SKILL[i] + (playerMax - 420) * 0.3;
+        let baseMax = 412 * D * AI_SKILL[i] * careerScale + (playerMax - 420) * 0.3;
+        if (isBoss) baseMax *= 1.055;
         const p = pointAt(g, slot.dist, slot.lat);
         this.karts.push({
-          id: 'r' + i, name: r.name, isPlayer: false, car: carObj, color: r.color, accent: r.accent,
-          x: p.x, y: p.y, angle: p.angle, speed: 0, baseMax, maxSpeed: baseMax, accel: 215 + D * 130,
+          id: 'r' + i, name: r.name, isPlayer: false, isBoss, car: carObj, color: r.color, accent: r.accent,
+          x: p.x, y: p.y, angle: p.angle, speed: 0, baseMax, maxSpeed: baseMax,
+          accel: (215 + D * 130) * careerScale * (isBoss ? 1.08 : 1),
           raceDist: slot.dist, lateral: slot.lat, lastS: this._mod(slot.dist), hint: startHint(slot.dist),
           spin: 0, spinAngle: 0, star: 0, boost: 0, boostType: null, item: null, itemCooldown: 0,
           aiPhase: i * 1.7 + 0.4, aiOffset: AI_LAT[i], aiItemTimer: 0, aiCorner: 0,
@@ -120,9 +156,9 @@ export class Race {
     const p = pointAt(g, slot.dist, slot.lat);
     this.player = {
       id: 'player', name: 'You', isPlayer: true, car, color: car.palette.body, accent: car.palette.accent,
-      x: p.x, y: p.y, angle: p.angle, speed: 0, maxSpeed: playerMax, accel: 320 + car.stats.accel * 38,
-      turnRate: 2.5 + car.stats.handling * 0.075, raceDist: slot.dist, lateral: slot.lat,
-      lastS: this._mod(slot.dist), hint: startHint(slot.dist), spin: 0, spinAngle: 0, star: 0, boost: 0,
+      x: p.x, y: p.y, angle: p.angle, speed: 0, vx: 0, vy: 0, maxSpeed: playerMax, accel: 320 + car.stats.accel * 38,
+      turnRate: 3.15 + car.stats.handling * 0.14, raceDist: slot.dist, lateral: slot.lat,
+      lastS: this._mod(slot.dist), hint: startHint(slot.dist), spin: 0, spinAngle: 0, spinBase: p.angle, star: 0, boost: 0,
       boostType: null, item: null, itemCooldown: 0, steerVis: 0, finished: false, finishTime: null,
       place: this.trial ? 1 : RACERS, hitFlash: 0, oilGrace: 0, skidTimer: 0, lastBoostFrame: -1
     };
@@ -130,7 +166,7 @@ export class Race {
   }
 
   buildBoxes() {
-    if (this.trial) return;
+    if (!this.boxesEnabled) return;
     // Ten well-spaced boxes: five rows, two lanes each, with wide gaps between rows.
     const fracs = [0.10, 0.285, 0.47, 0.655, 0.84];
     const lats = [-46, 46];
@@ -149,7 +185,8 @@ export class Race {
     this.w = w; this.h = h; this.dpr = dpr;
     this.canvas.width = Math.round(w * dpr);
     this.canvas.height = Math.round(h * dpr);
-    this.zoom = clamp(Math.min(w / 430, h / 720), 0.66, 1.25);
+    this.baseZoom = clamp(Math.min(w / 430, h / 720), 0.66, 1.25);
+    if (!this.cinematic) this.zoom = this.baseZoom;
     if (this.minimap) {
       this.mw = this.minimap.clientWidth || 114;
       this.mh = this.minimap.clientHeight || 78;
@@ -160,9 +197,11 @@ export class Race {
   }
 
   clampCamera() {
-    const vw = this.w / this.zoom, vh = this.h / this.zoom;
-    const minX = vw / 2, maxX = Math.max(minX, WORLD.w - vw / 2);
-    const minY = vh / 2, maxY = Math.max(minY, WORLD.h - vh / 2);
+    const rot = Math.abs(this.camAngle || 0);
+    const margin = 1 + Math.min(0.32, rot * 1.7);
+    const vw = (this.w / this.zoom) * margin, vh = (this.h / this.zoom) * margin;
+    const minX = Math.min(WORLD.w / 2, vw / 2), maxX = Math.max(minX, WORLD.w - minX);
+    const minY = Math.min(WORLD.h / 2, vh / 2), maxY = Math.max(minY, WORLD.h - minY);
     this.cam.x = clamp(this.cam.x, minX, maxX);
     this.cam.y = clamp(this.cam.y, minY, maxY);
   }
@@ -209,6 +248,24 @@ export class Race {
   update(dt) {
     this.time += dt;
     this.frame++;
+
+    // Day / night lighting. Cycle fades smoothly from day to night and back.
+    if (this.dayNightMode === 'night') this.night = 1;
+    else if (this.dayNightMode === 'day') this.night = 0;
+    else this.night = 0.5 - 0.5 * Math.cos((this.time / 42) * TAU);
+
+    if (this.state === 'intro') {
+      this.intro -= dt;
+      this.updateEffects(dt);
+      this.updateCamera(dt);
+      this.updateHud();
+      if (this.intro <= 0) {
+        this.state = 'countdown';
+        this.countdown = 3.0;
+        this.lastCount = 4;
+      }
+      return;
+    }
 
     if (this.state === 'countdown') {
       this.countdown -= dt;
@@ -282,53 +339,76 @@ export class Race {
 
     if (this.state === 'finishing' || k.finished) { this.autoPilot(k, dt); return; }
 
+    // Fully manual steering — no hidden auto-turn steering assist.
     const playerSteer = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
-
-    // Self-driving assist: the kart reads the circuit ahead and steers itself.
-    // Holding left/right still lets the player turn it manually.
-    const speedAbs = Math.abs(k.speed);
-    const look = clamp(74 + speedAbs * 0.27, 84, 205);
-    const aim = pointAt(g, k.raceDist + look, clamp(k.lateral * 0.5, -this.half + 34, this.half - 34));
-    const desired = Math.atan2(aim.y - k.y, aim.x - k.x);
-    const autoSteer = clamp(angleDiff(desired, k.angle) * 2.5, -1, 1);
-    const steer = playerSteer !== 0 ? clamp(playerSteer + autoSteer * 0.18, -1, 1) : autoSteer;
-    k.steerVis = lerp(k.steerVis, steer, 1 - Math.exp(-12 * dt));
+    k.steerVis = lerp(k.steerVis, playerSteer, 1 - Math.exp(-13 * dt));
 
     let boostMult = 1;
     if (k.star > 0) boostMult = 1.28;
     else if (k.boost > 0) boostMult = 1.34;
     const maxSpeed = k.maxSpeed * boostMult;
+    const fx = Math.cos(k.angle), fy = Math.sin(k.angle);
 
     if (k.spin > 0) {
-      k.speed -= Math.sign(k.speed || 1) * Math.min(Math.abs(k.speed), 520 * dt);
+      // Spin animation returns the kart to the heading it had before the hit.
       k.angle += dt * 11;
+      const damp = Math.exp(-2.4 * dt);
+      k.vx *= damp; k.vy *= damp;
+      k.speed = k.vx * fx + k.vy * fy;
       k.steerVis = 0;
     } else {
-      // Automatic throttle keeps the kart rolling so steering and items stay simple.
+      // Loose, slidey steering: heading rotates faster than velocity can follow,
+      // so the tail drifts wide through corners. Player input is the only steering.
+      const vmag = Math.hypot(k.vx, k.vy);
+      const spdFactor = clamp(vmag / 130, 0, 1);
+      k.angle += playerSteer * k.turnRate * (boostMult > 1 ? 0.92 : 1) * spdFactor * dt;
+
+      const nfx = Math.cos(k.angle), nfy = Math.sin(k.angle);
       if (this.input.brake) {
-        k.speed -= 840 * dt;
-        if (k.speed < -150) k.speed = -150;
+        k.vx -= nfx * 760 * dt;
+        k.vy -= nfy * 760 * dt;
       } else {
-        k.speed += k.accel * dt * (boostMult > 1 ? 1.6 : 1);
+        // Automatic acceleration keeps the kart rolling.
+        k.vx += nfx * k.accel * dt * (boostMult > 1 ? 1.55 : 1);
+        k.vy += nfy * k.accel * dt * (boostMult > 1 ? 1.55 : 1);
       }
-      if (k.speed > maxSpeed) k.speed = Math.max(maxSpeed, k.speed - 950 * dt);
-      const spdFactor = clamp(Math.abs(k.speed) / 170, 0, 1) * (k.speed < 0 ? -1 : 1);
-      k.angle += steer * k.turnRate * (boostMult > 1 ? 0.9 : 1) * spdFactor * dt;
+
+      // Split velocity into forward + lateral slip. Low lateral grip = drift.
+      let fwd = k.vx * nfx + k.vy * nfy;
+      let lat = -k.vx * nfy + k.vy * nfx;
+      const sliding = Math.abs(lat) > 34;
+      const grip = sliding ? 2.15 : 2.55;
+      lat *= Math.exp(-grip * dt);
+      // Braking/coasting bleeds forward speed; auto-throttle caps at max speed.
+      if (this.input.brake) fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), 620 * dt);
+      if (fwd < -155) fwd = -155;
+      if (fwd > maxSpeed) fwd = Math.max(maxSpeed, fwd - 980 * dt);
+      k.vx = nfx * fwd - nfy * lat;
+      k.vy = nfy * fwd + nfx * lat;
+      k.speed = fwd;
+
+      // Drift smoke when the tail slides out.
+      if (vmag > 240 && sliding && this.frame % 3 === 0) {
+        const bx = k.x - nfx * 22 - nfy * lat * 0.02, by = k.y - nfy * 22 + nfx * lat * 0.02;
+        this.addParticle({
+          x: bx, y: by, vx: -nfx * 36 + (Math.random() - 0.5) * 40 - nfy * lat * 0.16,
+          vy: -nfy * 36 + (Math.random() - 0.5) * 40 + nfx * lat * 0.16,
+          life: 0.42, size: 7, color: 'rgba(255,255,255,0.5)', shape: 'smoke', drag: 1.5
+        });
+      }
     }
 
-    k.x += Math.cos(k.angle) * k.speed * dt;
-    k.y += Math.sin(k.angle) * k.speed * dt;
+    k.x += k.vx * dt;
+    k.y += k.vy * dt;
     this.trackPlayer(k, dt);
 
     if (wasSpin && k.spin <= 0) {
-      k.angle = pointAt(g, k.raceDist).angle;
-      if (k.speed < 0) k.speed = 0;
-    }
-
-    // Drift dust when cornering hard / scraping.
-    if (Math.abs(k.speed) > 260 && Math.abs(k.steerVis) > 0.75 && this.frame % 4 === 0) {
-      const bx = k.x - Math.cos(k.angle) * 22, by = k.y - Math.sin(k.angle) * 22;
-      this.addParticle({ x: bx, y: by, vx: -Math.cos(k.angle) * 40 + (Math.random() - 0.5) * 30, vy: -Math.sin(k.angle) * 40 + (Math.random() - 0.5) * 30, life: 0.36, size: 6, color: 'rgba(255,255,255,0.55)', shape: 'smoke', drag: 1.5 });
+      k.angle = k.spinBase;
+      const nfx = Math.cos(k.angle), nfy = Math.sin(k.angle);
+      let fwd = k.vx * nfx + k.vy * nfy, lat = -k.vx * nfy + k.vy * nfx;
+      lat *= 0.25;
+      k.vx = nfx * fwd - nfy * lat; k.vy = nfy * fwd + nfx * lat;
+      k.speed = fwd;
     }
   }
 
@@ -344,19 +424,24 @@ export class Race {
     k.lastS = s;
     k.lateral = ns.lateral;
 
+    // Physical guardrail: cars stay on the road and slide along the barrier.
     const limit = this.half - 9;
     if (Math.abs(ns.lateral) > limit) {
       const sgn = Math.sign(ns.lateral);
       const over = sgn * (Math.abs(ns.lateral) - limit);
       k.x -= S.nx * over; k.y -= S.ny * over;
       k.lateral = sgn * limit;
-      // Wall scrape: slide along the barrier and straighten out instead of
-      // stopping dead or getting stuck at an awkward angle.
-      const wallAngle = Math.atan2(S.ty, S.tx);
-      const along = Math.cos(k.angle - wallAngle) >= 0 ? wallAngle : wallAngle + Math.PI;
-      k.angle += angleDiff(along, k.angle) * Math.min(1, 7 * dt);
-      k.speed *= Math.max(0.94, 1 - 0.5 * dt);
-      if (Math.abs(k.speed) > 170 && this.frame % 4 === 0) this.emitSparks(k.x, k.y, 2);
+      const nx = S.nx * sgn, ny = S.ny * sgn; // outward wall normal
+      const vn = k.vx * nx + k.vy * ny;
+      if (vn > 0) {
+        // Cancel outward momentum, keep tangential glide.
+        k.vx -= nx * vn * 1.08;
+        k.vy -= ny * vn * 1.08;
+      }
+      const fric = Math.max(0.93, 1 - 0.65 * dt);
+      k.vx *= fric; k.vy *= fric;
+      k.speed = k.vx * Math.cos(k.angle) + k.vy * Math.sin(k.angle);
+      if (Math.hypot(k.vx, k.vy) > 150 && this.frame % 4 === 0) this.emitSparks(k.x, k.y, 2);
     }
   }
 
@@ -660,7 +745,9 @@ export class Race {
     k.hitFlash = 1;
     if (k.boostType === 'nitro') { k.boost = 0; k.boostType = null; }
     if (k.isPlayer) {
+      k.spinBase = k.angle;
       k.speed *= 0.3;
+      k.vx *= 0.3; k.vy *= 0.3;
       this.shake = Math.max(this.shake, 11);
       this.sound.hit?.();
       this.onToast(cause === 'slip' ? '💦 Slipped on oil!' : cause === 'star' ? '💫 Bumped a star!' : '💥 Spun out!', 'bad');
@@ -692,6 +779,7 @@ export class Race {
       } else if (p.spin <= 0) {
         p.x -= nx * overlap * 0.5; p.y -= ny * overlap * 0.5;
         p.speed *= 1 - 1.1 * dt;
+        p.vx *= 1 - 1.1 * dt; p.vy *= 1 - 1.1 * dt;
         bump(k, nx, ny, overlap);
         if (this.frame % 6 === 0) this.emitSparks((p.x + k.x) / 2, (p.y + k.y) / 2, 1);
       }
@@ -758,11 +846,15 @@ export class Race {
     this.onFinish({
       track: this.track,
       mode: this.mode,
+      stage: this.stage,
+      isBoss: this.isBoss,
+      bossName: this.isBoss ? (CAREER_BOSSES[this.track.id]?.name || 'Boss') : null,
       placement: this.player.place,
       time: this.player.finishTime,
       targetTime: this.track.targetTime,
       standings: order.map(k => ({
         name: k.name, isPlayer: k.isPlayer, place: k.place, time: k.finishTime,
+        isBoss: !!k.isBoss,
         color: k.isPlayer ? k.car.palette.body : k.color
       }))
     });
@@ -770,11 +862,34 @@ export class Race {
 
   updateCamera(dt) {
     const p = this.player;
-    const look = clamp(p.speed * 0.22, -30, 90);
-    const tx = p.x + Math.cos(p.angle) * look, ty = p.y + Math.sin(p.angle) * look;
-    const f = 1 - Math.exp(-5.5 * dt);
-    this.cam.x = lerp(this.cam.x, tx, f);
-    this.cam.y = lerp(this.cam.y, ty, f);
+    const cinematic = this.cinematic && (this.state === 'racing' || this.state === 'finishing' || this.state === 'countdown');
+    if (cinematic) {
+      // Cinematic mode: angled chase view, dynamic zoom and racing-line swing.
+      const speedRatio = clamp(Math.hypot(p.vx || 0, p.vy || 0) / Math.max(1, p.maxSpeed), 0, 1.4);
+      const steer = p.steerVis || 0;
+      const angTarget = clamp(-steer * 0.17 + Math.sin(this.time * 0.55) * 0.035, -0.19, 0.19);
+      this.camAngle = lerp(this.camAngle, angTarget, 1 - Math.exp(-2.4 * dt));
+      const zoomTarget = this.baseZoom * (1.07 - 0.15 * Math.min(1, speedRatio) + Math.sin(this.time * 0.8) * 0.022);
+      this.zoom = lerp(this.zoom, zoomTarget, 1 - Math.exp(-2.2 * dt));
+      const look = clamp(Math.hypot(p.vx || 0, p.vy || 0) * 0.34, 20, 170);
+      const swing = Math.sin(this.time * 0.45) * 26;
+      const tx = p.x + Math.cos(p.angle) * look - Math.sin(p.angle) * swing;
+      const ty = p.y + Math.sin(p.angle) * look + Math.cos(p.angle) * swing;
+      const f = 1 - Math.exp(-3.4 * dt);
+      this.cam.x = lerp(this.cam.x, tx, f);
+      this.cam.y = lerp(this.cam.y, ty, f);
+    } else {
+      this.camAngle = lerp(this.camAngle || 0, 0, 1 - Math.exp(-6 * dt));
+      if (Math.abs(this.camAngle) < 0.001) this.camAngle = 0;
+      if (Math.abs(this.zoom - this.baseZoom) > 0.001) {
+        this.zoom = lerp(this.zoom, this.baseZoom, 1 - Math.exp(-5 * dt));
+      } else this.zoom = this.baseZoom;
+      const look = clamp((p.speed || 0) * 0.22, -30, 90);
+      const tx = p.x + Math.cos(p.angle) * look, ty = p.y + Math.sin(p.angle) * look;
+      const f = 1 - Math.exp(-5.5 * dt);
+      this.cam.x = lerp(this.cam.x, tx, f);
+      this.cam.y = lerp(this.cam.y, ty, f);
+    }
     this.clampCamera();
   }
 
@@ -783,9 +898,11 @@ export class Race {
     const lap = p.finished ? LAPS : clamp(Math.floor(Math.max(0, p.raceDist) / this.L) + 1, 1, LAPS);
     const meta = p.item ? CAR_ITEMS[p.item] : null;
     this.onHud({
-      state: this.state, countdown: this.countdown, lap, totalLaps: LAPS,
+      state: this.state, countdown: this.countdown, intro: this.intro, lap, totalLaps: LAPS,
       place: p.place, total: this.karts.length, time: this.raceTime,
       mode: this.mode, target: this.track.targetTime || 0,
+      stage: this.stage, isBoss: this.isBoss, night: this.night, cinematic: this.cinematic,
+      boxesEnabled: this.boxesEnabled,
       item: p.item, itemName: meta ? meta.name : '', itemColor: meta ? meta.color : '#FFD23F',
       boost: p.star > 0 ? 2 : p.boost > 0 ? 1 : 0
     });
@@ -872,23 +989,45 @@ export class Race {
 
     const sh = this.shake > 0.3 ? this.shake : 0;
     const shx = (Math.random() - 0.5) * sh, shy = (Math.random() - 0.5) * sh;
-
-    // Blit only the visible slice of the prerendered world (keeps software rendering fast).
-    const vw = w / zoom, vh = h / zoom;
-    const sx = clamp(this.cam.x - vw / 2 - shx / zoom, 0, Math.max(0, WORLD.w - vw));
-    const sy = clamp(this.cam.y - vh / 2 - shy / zoom, 0, Math.max(0, WORLD.h - vh));
+    const angle = this.camAngle || 0;
+    const cosA = Math.abs(Math.cos(angle)), sinA = Math.abs(Math.sin(angle));
+    const vw = (w * cosA + h * sinA) / zoom + 4;
+    const vh = (w * sinA + h * cosA) / zoom + 4;
+    const sw = Math.min(WORLD.w, vw), sh2 = Math.min(WORLD.h, vh);
+    const sx = clamp(this.cam.x - sw / 2, 0, Math.max(0, WORLD.w - sw));
+    const sy = clamp(this.cam.y - sh2 / 2, 0, Math.max(0, WORLD.h - sh2));
     ctx.imageSmoothingEnabled = true;
-    if (vw <= WORLD.w && vh <= WORLD.h) {
-      ctx.drawImage(this.world, sx, sy, vw, vh, 0, 0, w, h);
-    } else {
-      ctx.drawImage(this.world, 0, 0, WORLD.w, WORLD.h, w / 2 - this.cam.x * zoom, h / 2 - this.cam.y * zoom, WORLD.w * zoom, WORLD.h * zoom);
+
+    // Blit only the visible slice of the prerendered world, with optional cinematic rotation.
+    ctx.save();
+    ctx.translate(w / 2 + shx, h / 2 + shy);
+    if (angle) ctx.rotate(angle);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-this.cam.x, -this.cam.y);
+    ctx.drawImage(this.world, sx, sy, sw, sh2, sx, sy, sw, sh2);
+    ctx.restore();
+
+    // Night-time darkening over the world; headlights are added on top in world space.
+    const night = this.night;
+    if (night > 0.015) {
+      ctx.save();
+      ctx.fillStyle = `rgba(4,7,30,${0.52 * night})`;
+      ctx.fillRect(0, 0, w, h);
+      const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.18, w / 2, h / 2, Math.max(w, h) * 0.72);
+      vg.addColorStop(0, 'rgba(12,20,70,0)');
+      vg.addColorStop(1, `rgba(2,4,24,${0.34 * night})`);
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h);
+      ctx.restore();
     }
 
     ctx.save();
     ctx.translate(w / 2 + shx, h / 2 + shy);
+    if (angle) ctx.rotate(angle);
     ctx.scale(zoom, zoom);
     ctx.translate(-this.cam.x, -this.cam.y);
 
+    if (night > 0.015) this.drawNightLights(ctx, night);
+    this.drawBarriers(ctx);
     this.drawHazards(ctx);
     this.drawBoxes(ctx);
 
@@ -900,6 +1039,106 @@ export class Race {
     ctx.restore();
 
     this.drawMinimap();
+  }
+
+  drawNightLights(ctx, night) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+
+    // Track-side lamps give the circuit soft pools of light at night.
+    const S = this.geom.samples, n = this.geom.n;
+    for (let i = 0; i < n; i += 22) {
+      const s = S[i];
+      for (const side of [-1, 1]) {
+        const lx = s.x + s.nx * side * (this.half + 22), ly = s.y + s.ny * side * (this.half + 22);
+        const r = 86;
+        const g = ctx.createRadialGradient(lx, ly, 2, lx, ly, r);
+        g.addColorStop(0, `rgba(255,224,150,${0.30 * night})`);
+        g.addColorStop(0.45, `rgba(255,190,90,${0.14 * night})`);
+        g.addColorStop(1, 'rgba(255,180,80,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(lx, ly, r, 0, TAU); ctx.fill();
+        // Lamp fixture.
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = 'rgba(26,28,46,0.9)';
+        ctx.beginPath(); ctx.arc(lx, ly, 4.4, 0, TAU); ctx.fill();
+        ctx.fillStyle = `rgba(255,244,190,${0.55 + 0.45 * night})`;
+        ctx.beginPath(); ctx.arc(lx, ly, 2.6, 0, TAU); ctx.fill();
+        ctx.globalCompositeOperation = 'lighter';
+      }
+    }
+
+    // Bright headlight cones and road pools cast by every kart.
+    for (const k of this.karts) {
+      const reach = 178;
+      ctx.save();
+      ctx.translate(k.x, k.y);
+      ctx.rotate(k.angle);
+      for (const sy of [-1, 1]) {
+        const g = ctx.createLinearGradient(20, sy * 7, reach, sy * 48);
+        g.addColorStop(0, `rgba(255,253,225,${0.50 * night})`);
+        g.addColorStop(0.35, `rgba(255,244,185,${0.28 * night})`);
+        g.addColorStop(0.72, `rgba(255,232,150,${0.11 * night})`);
+        g.addColorStop(1, 'rgba(255,225,130,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(20, sy * 5);
+        ctx.lineTo(reach, sy * 66);
+        ctx.lineTo(reach, sy * 14);
+        ctx.lineTo(20, sy * 1.5);
+        ctx.closePath(); ctx.fill();
+      }
+      const poolR = 88;
+      const pool = ctx.createRadialGradient(60, 0, 4, 60, 0, poolR);
+      pool.addColorStop(0, `rgba(255,250,214,${0.34 * night})`);
+      pool.addColorStop(0.5, `rgba(255,240,170,${0.15 * night})`);
+      pool.addColorStop(1, 'rgba(255,235,150,0)');
+      ctx.fillStyle = pool;
+      ctx.beginPath(); ctx.ellipse(68, 0, poolR, poolR * 0.72, 0, 0, TAU); ctx.fill();
+      // Bright lamp core.
+      const core = ctx.createRadialGradient(24, 0, 1, 24, 0, 28);
+      core.addColorStop(0, `rgba(255,255,245,${0.52 * night})`);
+      core.addColorStop(1, 'rgba(255,245,200,0)');
+      ctx.fillStyle = core;
+      ctx.beginPath(); ctx.arc(24, 0, 28, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  drawBarriers(ctx) {
+    const S = this.geom.samples, half = this.half;
+    if (!this.barrierRuns || !this.barrierRuns.length) return;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const side of [-1, 1]) {
+      for (const [a, b] of this.barrierRuns) {
+        const len = b - a;
+        if (len < 2) continue;
+        const path = new Path2D();
+        for (let i = a; i <= b; i++) {
+          const s = S[i % this.geom.n];
+          const x = s.x + s.nx * side * (half + 5), y = s.y + s.ny * side * (half + 5);
+          if (i === a) path.moveTo(x, y); else path.lineTo(x, y);
+        }
+        // Hard cel-style shadow, dark outline, bright guardrail and highlight.
+        ctx.save();
+        ctx.translate(2.5, 3.5); ctx.strokeStyle = 'rgba(8,10,26,0.28)'; ctx.lineWidth = 9; ctx.stroke(path);
+        ctx.restore();
+        ctx.strokeStyle = '#14152B'; ctx.lineWidth = 8.5; ctx.stroke(path);
+        ctx.strokeStyle = side > 0 ? '#FFD23F' : '#FF5A5A'; ctx.lineWidth = 4.2; ctx.stroke(path);
+        ctx.strokeStyle = 'rgba(255,255,255,0.72)'; ctx.lineWidth = 1.4; ctx.stroke(path);
+        // Posts.
+        for (let i = a; i <= b; i += 4) {
+          const s = S[i % this.geom.n];
+          const x = s.x + s.nx * side * (half + 5), y = s.y + s.ny * side * (half + 5);
+          ctx.fillStyle = '#14152B'; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, TAU); ctx.fill();
+          ctx.fillStyle = '#FFF3C4'; ctx.beginPath(); ctx.arc(x - 0.6, y - 0.7, 1.4, 0, TAU); ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
   }
 
   drawHazards(ctx) {
@@ -1013,16 +1252,18 @@ export class Race {
     let alpha = 1;
     if (k.hitFlash > 0) alpha = 0.72 + 0.28 * Math.sin(this.time * 48);
     drawKart(ctx, k.car, k.x, k.y, k.angle, {
-      scale: k.isPlayer ? 0.98 : 0.95, player: k.isPlayer, steer: k.steerVis || 0,
-      glow: true, alpha, shadow: true, time: this.time + (k.isPlayer ? 0 : (k.aiPhase || 0))
+      scale: k.isPlayer ? 0.98 : (k.isBoss ? 1.04 : 0.95), player: k.isPlayer, steer: k.steerVis || 0,
+      glow: true, alpha, shadow: true, night: this.night,
+      time: this.time + (k.isPlayer ? 0 : (k.aiPhase || 0))
     });
     if (!k.isPlayer) {
+      const label = k.isBoss ? `👑 ${k.name}` : k.name;
       ctx.save();
-      ctx.font = '700 13px "Baloo 2", "Trebuchet MS", sans-serif';
+      ctx.font = k.isBoss ? '800 14px "Baloo 2", "Trebuchet MS", sans-serif' : '700 13px "Baloo 2", "Trebuchet MS", sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(12,10,34,0.78)'; ctx.lineJoin = 'round';
-      ctx.strokeText(k.name, k.x, k.y - 35);
-      ctx.fillStyle = '#FFFFFF'; ctx.fillText(k.name, k.x, k.y - 35);
+      ctx.lineWidth = 4; ctx.strokeStyle = k.isBoss ? 'rgba(48,20,4,0.88)' : 'rgba(12,10,34,0.78)'; ctx.lineJoin = 'round';
+      ctx.strokeText(label, k.x, k.y - 36);
+      ctx.fillStyle = k.isBoss ? '#FFE066' : '#FFFFFF'; ctx.fillText(label, k.x, k.y - 36);
       ctx.restore();
     }
     if (k.isPlayer && k.spin > 0) {
