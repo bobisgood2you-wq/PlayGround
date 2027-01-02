@@ -35,6 +35,8 @@ export class Race {
     this.onToast = opts.onToast || (() => {});
     this.onBanner = opts.onBanner || (() => {});
     this.onFinish = opts.onFinish || (() => {});
+    this.mode = opts.mode === 'trial' ? 'trial' : 'race';
+    this.trial = this.mode === 'trial';
 
     const built = makeWorldCanvas(this.track);
     this.world = built.canvas;
@@ -93,25 +95,28 @@ export class Race {
     const startHint = (dist) => Math.floor(this._mod(dist) / step) % g.n;
 
     this.karts = [];
-    for (let i = 0; i < RACERS - 1; i++) {
-      const r = RIVALS[i], slot = slots[i];
-      const carObj = {
-        id: 'rival' + i, name: r.name, style: r.style, number: r.number,
-        palette: { body: r.color, body2: shade(r.color, -0.28), roof: '#FFF3DC', accent: r.accent, glass: '#1A2140', glow: r.accent }
-      };
-      const baseMax = 412 * D * AI_SKILL[i] + (playerMax - 420) * 0.3;
-      const p = pointAt(g, slot.dist, slot.lat);
-      this.karts.push({
-        id: 'r' + i, name: r.name, isPlayer: false, car: carObj, color: r.color, accent: r.accent,
-        x: p.x, y: p.y, angle: p.angle, speed: 0, baseMax, maxSpeed: baseMax, accel: 215 + D * 130,
-        raceDist: slot.dist, lateral: slot.lat, lastS: this._mod(slot.dist), hint: startHint(slot.dist),
-        spin: 0, spinAngle: 0, star: 0, boost: 0, boostType: null, item: null, itemCooldown: 0,
-        aiPhase: i * 1.7 + 0.4, aiOffset: AI_LAT[i], aiItemTimer: 0, aiCorner: 0,
-        finished: false, finishTime: null, place: i + 1, hitFlash: 0, oilGrace: 0, steerVis: 0
-      });
+    if (!this.trial) {
+      for (let i = 0; i < RACERS - 1; i++) {
+        const r = RIVALS[i], slot = slots[i];
+        const carObj = {
+          id: 'rival' + i, name: r.name, style: r.style, number: r.number,
+          palette: { body: r.color, body2: shade(r.color, -0.28), roof: '#FFF3DC', accent: r.accent, glass: '#1A2140', glow: r.accent }
+        };
+        const baseMax = 412 * D * AI_SKILL[i] + (playerMax - 420) * 0.3;
+        const p = pointAt(g, slot.dist, slot.lat);
+        this.karts.push({
+          id: 'r' + i, name: r.name, isPlayer: false, car: carObj, color: r.color, accent: r.accent,
+          x: p.x, y: p.y, angle: p.angle, speed: 0, baseMax, maxSpeed: baseMax, accel: 215 + D * 130,
+          raceDist: slot.dist, lateral: slot.lat, lastS: this._mod(slot.dist), hint: startHint(slot.dist),
+          spin: 0, spinAngle: 0, star: 0, boost: 0, boostType: null, item: null, itemCooldown: 0,
+          aiPhase: i * 1.7 + 0.4, aiOffset: AI_LAT[i], aiItemTimer: 0, aiCorner: 0,
+          finished: false, finishTime: null, place: i + 1, hitFlash: 0, oilGrace: 0, steerVis: 0
+        });
+      }
     }
 
-    const slot = slots[RACERS - 1];
+    // Time trials start solo on the front row, right behind the line.
+    const slot = this.trial ? { dist: -70, lat: 0 } : slots[RACERS - 1];
     const p = pointAt(g, slot.dist, slot.lat);
     this.player = {
       id: 'player', name: 'You', isPlayer: true, car, color: car.palette.body, accent: car.palette.accent,
@@ -119,14 +124,16 @@ export class Race {
       turnRate: 2.5 + car.stats.handling * 0.075, raceDist: slot.dist, lateral: slot.lat,
       lastS: this._mod(slot.dist), hint: startHint(slot.dist), spin: 0, spinAngle: 0, star: 0, boost: 0,
       boostType: null, item: null, itemCooldown: 0, steerVis: 0, finished: false, finishTime: null,
-      place: RACERS, hitFlash: 0, oilGrace: 0, skidTimer: 0, lastBoostFrame: -1
+      place: this.trial ? 1 : RACERS, hitFlash: 0, oilGrace: 0, skidTimer: 0, lastBoostFrame: -1
     };
     this.karts.push(this.player);
   }
 
   buildBoxes() {
-    const fracs = [0.075, 0.2, 0.325, 0.45, 0.575, 0.7, 0.825, 0.94];
-    const lats = [-50, 0, 50];
+    if (this.trial) return;
+    // Ten well-spaced boxes: five rows, two lanes each, with wide gaps between rows.
+    const fracs = [0.10, 0.285, 0.47, 0.655, 0.84];
+    const lats = [-46, 46];
     for (const f of fracs) {
       for (const lat of lats) {
         this.boxes.push({ raceDist: this.L * f, lateral: lat, active: true, respawn: 0, phase: Math.random() * TAU, pop: 0 });
@@ -275,8 +282,17 @@ export class Race {
 
     if (this.state === 'finishing' || k.finished) { this.autoPilot(k, dt); return; }
 
-    const steer = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
-    k.steerVis = lerp(k.steerVis, steer, 1 - Math.exp(-14 * dt));
+    const playerSteer = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
+
+    // Self-driving assist: the kart reads the circuit ahead and steers itself.
+    // Holding left/right still lets the player turn it manually.
+    const speedAbs = Math.abs(k.speed);
+    const look = clamp(74 + speedAbs * 0.27, 84, 205);
+    const aim = pointAt(g, k.raceDist + look, clamp(k.lateral * 0.5, -this.half + 34, this.half - 34));
+    const desired = Math.atan2(aim.y - k.y, aim.x - k.x);
+    const autoSteer = clamp(angleDiff(desired, k.angle) * 2.5, -1, 1);
+    const steer = playerSteer !== 0 ? clamp(playerSteer + autoSteer * 0.18, -1, 1) : autoSteer;
+    k.steerVis = lerp(k.steerVis, steer, 1 - Math.exp(-12 * dt));
 
     let boostMult = 1;
     if (k.star > 0) boostMult = 1.28;
@@ -288,17 +304,14 @@ export class Race {
       k.angle += dt * 11;
       k.steerVis = 0;
     } else {
-      if (this.input.gas) {
-        k.speed += k.accel * dt * (boostMult > 1 ? 1.6 : 1);
-        if (k.speed > maxSpeed) k.speed = Math.max(maxSpeed, k.speed - 950 * dt);
-      } else if (this.input.brake) {
+      // Automatic throttle keeps the kart rolling so steering and items stay simple.
+      if (this.input.brake) {
         k.speed -= 840 * dt;
         if (k.speed < -150) k.speed = -150;
       } else {
-        k.speed -= Math.sign(k.speed) * Math.min(Math.abs(k.speed), 300 * dt);
-        if (Math.abs(k.speed) < 2) k.speed = 0;
+        k.speed += k.accel * dt * (boostMult > 1 ? 1.6 : 1);
       }
-      if (k.speed > maxSpeed) k.speed = Math.max(maxSpeed, k.speed - 800 * dt);
+      if (k.speed > maxSpeed) k.speed = Math.max(maxSpeed, k.speed - 950 * dt);
       const spdFactor = clamp(Math.abs(k.speed) / 170, 0, 1) * (k.speed < 0 ? -1 : 1);
       k.angle += steer * k.turnRate * (boostMult > 1 ? 0.9 : 1) * spdFactor * dt;
     }
@@ -337,7 +350,12 @@ export class Race {
       const over = sgn * (Math.abs(ns.lateral) - limit);
       k.x -= S.nx * over; k.y -= S.ny * over;
       k.lateral = sgn * limit;
-      k.speed *= Math.max(0, 1 - 2.6 * dt);
+      // Wall scrape: slide along the barrier and straighten out instead of
+      // stopping dead or getting stuck at an awkward angle.
+      const wallAngle = Math.atan2(S.ty, S.tx);
+      const along = Math.cos(k.angle - wallAngle) >= 0 ? wallAngle : wallAngle + Math.PI;
+      k.angle += angleDiff(along, k.angle) * Math.min(1, 7 * dt);
+      k.speed *= Math.max(0.94, 1 - 0.5 * dt);
       if (Math.abs(k.speed) > 170 && this.frame % 4 === 0) this.emitSparks(k.x, k.y, 2);
     }
   }
@@ -490,6 +508,7 @@ export class Race {
   }
 
   pickItem(k) {
+    if (this.trial) return null;
     const pool = k.place === 1
       ? ['bomb', 'bomb', 'oil', 'oil', 'rocket', 'seeker', 'nitro', 'star']
       : ['bomb', 'rocket', 'rocket', 'rocket', 'oil', 'seeker', 'seeker', 'nitro', 'star'];
@@ -545,6 +564,7 @@ export class Race {
   }
 
   useItem() {
+    if (this.trial) return false;
     if (this.state !== 'racing' && this.state !== 'finishing') return false;
     const k = this.player;
     if (!k.item || k.itemCooldown > 0 || k.spin > 0 || k.finished) return false;
@@ -737,8 +757,10 @@ export class Race {
     this.sound.engineStop?.();
     this.onFinish({
       track: this.track,
+      mode: this.mode,
       placement: this.player.place,
       time: this.player.finishTime,
+      targetTime: this.track.targetTime,
       standings: order.map(k => ({
         name: k.name, isPlayer: k.isPlayer, place: k.place, time: k.finishTime,
         color: k.isPlayer ? k.car.palette.body : k.color
@@ -762,7 +784,8 @@ export class Race {
     const meta = p.item ? CAR_ITEMS[p.item] : null;
     this.onHud({
       state: this.state, countdown: this.countdown, lap, totalLaps: LAPS,
-      place: p.place, total: RACERS, time: this.raceTime,
+      place: p.place, total: this.karts.length, time: this.raceTime,
+      mode: this.mode, target: this.track.targetTime || 0,
       item: p.item, itemName: meta ? meta.name : '', itemColor: meta ? meta.color : '#FFD23F',
       boost: p.star > 0 ? 2 : p.boost > 0 ? 1 : 0
     });
@@ -991,7 +1014,7 @@ export class Race {
     if (k.hitFlash > 0) alpha = 0.72 + 0.28 * Math.sin(this.time * 48);
     drawKart(ctx, k.car, k.x, k.y, k.angle, {
       scale: k.isPlayer ? 0.98 : 0.95, player: k.isPlayer, steer: k.steerVis || 0,
-      glow: true, alpha, shadow: true
+      glow: true, alpha, shadow: true, time: this.time + (k.isPlayer ? 0 : (k.aiPhase || 0))
     });
     if (!k.isPlayer) {
       ctx.save();

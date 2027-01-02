@@ -519,6 +519,94 @@ function drawTower(ctx, x, y, r, rng) {
   for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * 0.76, y + Math.sin(a) * r * 0.76); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.stroke(); }
 }
 
+function drawContainer(ctx, x, y, r, rng, rot = 0) {
+  const cols = [['#FF3D9A', '#A8185E'], ['#00FFD5', '#0B8F86'], ['#FFB020', '#B06B00'], ['#5B8CFF', '#2547B8'], ['#C084FC', '#6B32C4']];
+  const [c1, c2] = pick(rng, cols);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  shadow(ctx, 8, 11, r * 1.2, r * 0.62, 0.34);
+  ctx.fillStyle = c2; rr(ctx, -r * 1.15, -r * 0.55, r * 2.3, r * 1.1, 8); ctx.fill();
+  ctx.fillStyle = c1; rr(ctx, -r * 1.08, -r * 0.48, r * 2.16, r * 0.96, 6); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.24)'; ctx.lineWidth = 3;
+  for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(k * r * 0.28, -r * 0.44); ctx.lineTo(k * r * 0.28, r * 0.44); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; rr(ctx, -r * 1.08, -r * 0.48, r * 2.16, r * 0.96, 6); ctx.stroke();
+  ctx.restore();
+}
+function drawCrane(ctx, x, y, r, rng, rot = 0) {
+  const glow = pick(rng, ['#00FFD5', '#FF3D9A', '#7DF9FF']);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  shadow(ctx, 12, 16, r * 1.0, r * 0.7, 0.32);
+  // Base.
+  ctx.fillStyle = '#1B3350'; rr(ctx, -r * 0.55, -r * 0.35, r * 1.1, r * 0.7, 10); ctx.fill();
+  ctx.strokeStyle = glow; ctx.lineWidth = 3; rr(ctx, -r * 0.55, -r * 0.35, r * 1.1, r * 0.7, 10); ctx.stroke();
+  // Tower truss.
+  ctx.strokeStyle = '#3A5B7C'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-r * 0.2, -r * 0.3); ctx.lineTo(-r * 0.2, -r * 1.55); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(r * 0.2, -r * 0.3); ctx.lineTo(r * 0.2, -r * 1.55); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 2.5;
+  for (let k = 0; k < 5; k++) { const yy = -r * 0.42 - k * r * 0.24; ctx.beginPath(); ctx.moveTo(-r * 0.2, yy); ctx.lineTo(r * 0.2, yy - r * 0.12); ctx.moveTo(r * 0.2, yy); ctx.lineTo(-r * 0.2, yy - r * 0.12); ctx.stroke(); }
+  // Boom.
+  ctx.strokeStyle = glow; ctx.lineWidth = 9; ctx.shadowColor = glow; ctx.shadowBlur = 14;
+  ctx.beginPath(); ctx.moveTo(-r * 0.9, -r * 1.5); ctx.lineTo(r * 1.15, -r * 1.7); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#9AC4E6'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(r * 0.75, -r * 1.66); ctx.lineTo(r * 0.75, -r * 0.72); ctx.stroke();
+  // Hanging container.
+  drawContainer(ctx, r * 0.75, -r * 0.42, r * 0.34, rng, 0);
+  ctx.fillStyle = glow; softGlow(ctx, r * 0.75, -r * 1.08, r * 0.24, glow, 0.5);
+  ctx.restore();
+}
+function drawBuoy(ctx, x, y, r, rng) {
+  const glow = pick(rng, ['#00FFD5', '#FF3D9A', '#FFB020']);
+  softGlow(ctx, x, y, r * 2.1, glow, 0.32);
+  shadow(ctx, 6, 8, r * 0.9, r * 0.8, 0.28);
+  ctx.fillStyle = '#10243D'; circ(ctx, x, y, r * 0.82); ctx.fill();
+  ctx.strokeStyle = glow; ctx.lineWidth = 4; circ(ctx, x, y, r * 0.82); ctx.stroke();
+  ctx.fillStyle = glow; circ(ctx, x, y, r * 0.28); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2.5; circ(ctx, x, y, r * 0.52); ctx.stroke();
+}
+function drawCargoShip(ctx, x, y, r, rng, rot = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  shadow(ctx, 14, 18, r * 1.3, r * 0.75, 0.38);
+  ctx.fillStyle = '#0D1F36'; rr(ctx, -r * 1.4, -r * 0.62, r * 2.8, r * 1.24, r * 0.6); ctx.fill();
+  ctx.fillStyle = '#183A5C'; rr(ctx, -r * 1.25, -r * 0.48, r * 2.5, r * 0.96, r * 0.46); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,255,213,0.55)'; ctx.lineWidth = 4; rr(ctx, -r * 1.25, -r * 0.48, r * 2.5, r * 0.96, r * 0.46); ctx.stroke();
+  for (let k = 0; k < 3; k++) drawContainer(ctx, -r * 0.7 + k * r * 0.62, 0, r * 0.26, rng, 0);
+  ctx.fillStyle = '#E8F4FF'; rr(ctx, r * 0.86, -r * 0.34, r * 0.38, r * 0.68, 8); ctx.fill();
+  ctx.fillStyle = '#00FFD5'; ctx.globalAlpha = 0.8; ctx.fillRect(r * 0.94, -r * 0.26, r * 0.22, r * 0.12); ctx.fillRect(r * 0.94, r * 0.12, r * 0.22, r * 0.12); ctx.globalAlpha = 1;
+  ctx.restore();
+}
+function drawSkyBridge(ctx, x, y, r, rng, rot = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  shadow(ctx, 16, 22, r * 1.25, r * 0.35, 0.26);
+  ctx.fillStyle = 'rgba(16,12,46,0.85)'; rr(ctx, -r * 1.35, -r * 0.28, r * 2.7, r * 0.56, r * 0.28); ctx.fill();
+  ctx.strokeStyle = '#C084FC'; ctx.lineWidth = 4; rr(ctx, -r * 1.35, -r * 0.28, r * 2.7, r * 0.56, r * 0.28); ctx.stroke();
+  ctx.save(); ctx.shadowColor = '#FFD166'; ctx.shadowBlur = 12; ctx.strokeStyle = '#FFD166'; ctx.lineWidth = 2.5; ctx.setLineDash([14, 12]);
+  ctx.beginPath(); ctx.moveTo(-r * 1.15, 0); ctx.lineTo(r * 1.15, 0); ctx.stroke(); ctx.restore();
+  ctx.fillStyle = '#FFD166'; circ(ctx, -r * 1.2, 0, r * 0.08); ctx.fill(); circ(ctx, r * 1.2, 0, r * 0.08); ctx.fill();
+  ctx.restore();
+}
+function drawTurbine(ctx, x, y, r, rng, rot = 0) {
+  softGlow(ctx, x, y, r * 1.9, '#C084FC', 0.28);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  shadow(ctx, 7, 10, r * 0.9, r * 0.8, 0.28);
+  ctx.fillStyle = '#17103C'; circ(ctx, 0, 0, r * 0.7); ctx.fill();
+  ctx.strokeStyle = 'rgba(192,132,252,0.65)'; ctx.lineWidth = 4; circ(ctx, 0, 0, r * 0.7); ctx.stroke();
+  ctx.strokeStyle = '#E9DDFF'; ctx.lineWidth = Math.max(3, r * 0.09); ctx.lineCap = 'round';
+  for (let k = 0; k < 3; k++) {
+    const a = rng() * TAU + k * (TAU / 3);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r * 0.66, Math.sin(a) * r * 0.66); ctx.stroke();
+  }
+  ctx.fillStyle = '#FFD166'; circ(ctx, 0, 0, r * 0.13); ctx.fill();
+  ctx.restore();
+}
+function drawCloudPad(ctx, x, y, r, rng) {
+  shadow(ctx, 8, 10, r * 1.2, r * 0.82, 0.26);
+  ctx.fillStyle = 'rgba(255,255,255,0.82)';
+  for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU; circ(ctx, Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.38, r * 0.42); ctx.fill(); }
+  circ(ctx, 0, 0, r * 0.55); ctx.fill();
+  softGlow(ctx, 0, 0, r * 1.5, '#FFD166', 0.25);
+}
+
 export const PROPS_C = {
   Bedroom(ctx, rng, tr, geom, p) {
     p.scatter(rng, 16, 16, 22).forEach(s => drawBlock(ctx, s.x, s.y, s.r, rng));
@@ -581,5 +669,29 @@ export const PROPS_C = {
     p.scatter(rng, 6, 20, 28).forEach(s => drawAntenna(ctx, s.x, s.y, s.r, rng));
     p.scatter(rng, 5, 32, 44).forEach(s => drawHoloRing(ctx, s.x, s.y, s.r, rng, rnd(rng, -0.4, 0.4)));
     let s = p.near(rng, 1200, 800, 74, 300); drawTower(ctx, s.x, s.y, s.r, rng);
+  },
+
+  'Cyber Harbor'(ctx, rng, tr, geom, p) {
+    p.scatter(rng, 14, 26, 36).forEach(s => drawContainer(ctx, s.x, s.y, s.r, rng, rng() > 0.5 ? 0 : Math.PI / 2));
+    p.scatter(rng, 6, 42, 54).forEach(s => drawCrane(ctx, s.x, s.y, s.r, rng, rnd(rng, -0.2, 0.2)));
+    p.scatter(rng, 9, 22, 30).forEach(s => drawBuoy(ctx, s.x, s.y, s.r * 0.9, rng));
+    p.scatter(rng, 4, 56, 70).forEach(s => drawCargoShip(ctx, s.x, s.y, s.r * 0.8, rng, rnd(rng, -0.25, 0.25)));
+    p.scatter(rng, 6, 30, 40).forEach(s => drawHoloRing(ctx, s.x, s.y, s.r, rng, rnd(rng, -0.4, 0.4)));
+    p.scatter(rng, 6, 18, 26).forEach(s => drawFlyer(ctx, s.x, s.y, s.r, rng, rng() * TAU));
+    let s = p.near(rng, 1180, 800, 92, 280); drawCrane(ctx, s.x, s.y, s.r * 1.1, rng, 0.1);
+    s = p.near(rng, 1230, 790, 58, 380); drawCargoShip(ctx, s.x, s.y, s.r * 0.9, rng, 0.12);
+  },
+
+  'Skyway Grid'(ctx, rng, tr, geom, p) {
+    p.scatter(rng, 10, 28, 40).forEach(s => drawTurbine(ctx, s.x, s.y, s.r, rng, rng() * TAU));
+    p.scatter(rng, 7, 34, 48).forEach(s => drawSkyBridge(ctx, s.x, s.y, s.r * 1.1, rng, rnd(rng, -0.6, 0.6)));
+    p.scatter(rng, 5, 44, 58).forEach(s => drawCloudPad(ctx, s.x, s.y, s.r, rng));
+    p.scatter(rng, 7, 26, 36).forEach(s => drawBillboard(ctx, s.x, s.y, s.r, rng, rnd(rng, -0.3, 0.3)));
+    p.scatter(rng, 6, 26, 36).forEach(s => drawHoloRing(ctx, s.x, s.y, s.r, rng, rnd(rng, -0.4, 0.4)));
+    p.scatter(rng, 5, 30, 40).forEach(s => drawHelipad(ctx, s.x, s.y, s.r, rng));
+    p.scatter(rng, 8, 18, 26).forEach(s => drawFlyer(ctx, s.x, s.y, s.r, rng, rng() * TAU));
+    p.scatter(rng, 5, 18, 26).forEach(s => drawAntenna(ctx, s.x, s.y, s.r, rng));
+    let s = p.near(rng, 1200, 800, 86, 280); drawTower(ctx, s.x, s.y, s.r * 1.15, rng);
+    s = p.near(rng, 1180, 820, 56, 360); drawCloudPad(ctx, s.x, s.y, s.r, rng);
   }
 };
