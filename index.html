@@ -24,6 +24,7 @@
         </div>
       </div>
       <div class="header-actions">
+        <button id="settings-btn" class="icon-btn" aria-label="Open settings" title="Settings">⚙️</button>
         <button id="sound-btn" class="icon-btn" aria-label="Toggle sound" title="Sound">🔊</button>
         <div class="bp-pill" title="Blueprints — unlock cars in the rotating shop"><span class="bp-ic" aria-hidden="true">📐</span><b class="bp-count">0</b></div>
         <div class="coin-pill" title="Your coins"><span class="coin-ic" aria-hidden="true">🪙</span><b class="coin-count">300</b></div>
@@ -64,6 +65,18 @@
         <div id="home-items" class="item-grid"></div>
       </section>
 
+      <!-- ---------- CAREER ---------- -->
+      <section id="screen-career" class="screen">
+        <div class="screen-head">
+          <div>
+            <h2>Career</h2>
+            <p class="sub">5 stages per location · Stage 5 is a boss showdown.</p>
+          </div>
+        </div>
+        <div class="career-summary" id="career-summary"></div>
+        <div id="career-list" class="career-list"></div>
+      </section>
+
       <!-- ---------- TRACKS ---------- -->
       <section id="screen-tracks" class="screen">
         <div class="screen-head">
@@ -92,11 +105,23 @@
           </div>
         </div>
         <div class="stats-card" id="garage-stats"></div>
+        <div class="starup-card" id="starup-card">
+          <div class="starup-copy">
+            <div class="starup-head"><h3>Star Level</h3><span id="garage-stars-pips" class="star-pips"></span></div>
+            <p id="garage-stars-note">Star Up boosts every stat. Stars are only gained when you choose to power up.</p>
+          </div>
+          <button id="btn-starup" class="btn btn-starup">⭐ Star Up</button>
+        </div>
         <div class="section-head">
           <h3>Paint Job</h3>
           <span class="count-chip" id="paint-name">Stock</span>
         </div>
         <div id="paint-picker" class="paint-picker" aria-label="Choose car paint"></div>
+        <div class="section-head">
+          <h3>Kart Hat</h3>
+          <span class="count-chip" id="hat-name">No Hat</span>
+        </div>
+        <div id="hat-picker" class="hat-picker" aria-label="Choose kart hat"></div>
         <div class="section-head">
           <h3>Your Garage</h3>
           <span class="count-chip" id="garage-count">3 / 13</span>
@@ -131,10 +156,58 @@
         </div>
         <div id="shop-list" class="shop-list"></div>
       </section>
+
+      <!-- ---------- SETTINGS ---------- -->
+      <section id="screen-settings" class="screen">
+        <div class="screen-head">
+          <div>
+            <h2>Settings</h2>
+            <p class="sub">Lighting, power-ups and camera options.</p>
+          </div>
+        </div>
+        <div class="settings-card">
+          <div class="setting-row">
+            <div class="setting-copy">
+              <b>☀️ Day / Night</b>
+              <small>Choose race lighting. At night every kart casts bright headlights across the track.</small>
+            </div>
+            <div class="seg-control" id="set-daynight" role="group" aria-label="Day or night">
+              <button data-daynight="day" type="button">Day</button>
+              <button data-daynight="night" type="button">Night</button>
+              <button data-daynight="cycle" type="button">Cycle</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <b>🎁 Item Boxes</b>
+              <small>Turn power-up boxes on or off in Quick Race and Career. Time Trials never use boxes.</small>
+            </div>
+            <button id="set-itemboxes" class="toggle-switch" role="switch" aria-checked="true" aria-label="Item boxes"><span></span></button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <b>🎥 Cinematic Camera</b>
+              <small>Angled chase camera with dynamic zoom during races. Time Trials always keep the standard direct view and controls.</small>
+            </div>
+            <button id="set-cinematic" class="toggle-switch" role="switch" aria-checked="false" aria-label="Cinematic camera"><span></span></button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <b>🔊 Sound</b>
+              <small>UI blips, engine hum and race sound effects.</small>
+            </div>
+            <button id="set-sound" class="toggle-switch" role="switch" aria-checked="true" aria-label="Sound"><span></span></button>
+          </div>
+        </div>
+        <div class="settings-note">
+          <b>Auto-drive</b> is always on: you steer manually and fire items. Career progress and Quick Race records are saved separately. Stars only appear when you choose <b>Star Up</b> in the garage.
+        </div>
+      </section>
     </main>
 
     <nav id="bottom-nav" class="bottom-nav" aria-label="Main navigation">
       <button class="nav-btn active" data-screen="home"><span class="nav-ic">🏠</span><span>Home</span></button>
+      <button class="nav-btn" data-screen="career"><span class="nav-ic">🏆</span><span>Career</span></button>
       <button class="nav-btn" data-screen="tracks"><span class="nav-ic">🏁</span><span>Tracks</span></button>
       <button class="nav-btn" data-screen="garage"><span class="nav-ic">🚗</span><span>Garage</span></button>
       <button class="nav-btn" data-screen="shop"><span class="nav-ic">🛒</span><span>Shop</span></button>
@@ -150,6 +223,7 @@
         <div class="hud-card pos-card"><b id="hud-pos">6th</b><span id="hud-pos-total">/ 6</span></div>
         <div class="hud-card lap-card"><span id="hud-lap">LAP 1/3</span></div>
         <div class="hud-card target-card hidden" id="hud-target">🎯 0:43.50</div>
+        <div class="hud-card stage-card hidden" id="hud-stage">STAGE 1/5</div>
       </div>
       <div class="hud-right">
         <div class="hud-top-row">
@@ -157,6 +231,17 @@
           <button id="btn-pause" class="icon-btn hud-pause" aria-label="Pause race">⏸</button>
         </div>
         <canvas id="minimap" class="minimap" aria-label="Track minimap"></canvas>
+      </div>
+    </div>
+
+    <div id="track-intro" class="track-intro hidden" aria-live="polite">
+      <div class="ti-card">
+        <div class="ti-thumb-wrap"><img id="ti-img" alt=""><div class="ti-shade"></div></div>
+        <div class="ti-copy">
+          <div class="ti-eyebrow" id="ti-eyebrow">CIRCUIT</div>
+          <h2 id="ti-name">Track Name</h2>
+          <p id="ti-sub"></p>
+        </div>
       </div>
     </div>
 
@@ -224,6 +309,19 @@
           <button id="btn-results-garage" class="btn btn-soft btn-lg">🚗 Garage</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div id="starup-fx" class="starup-fx hidden" role="dialog" aria-modal="true" aria-label="Star Up celebration">
+    <div class="starup-rays" aria-hidden="true"></div>
+    <div class="starup-sparkles" id="starup-sparkles" aria-hidden="true"></div>
+    <div class="starup-panel">
+      <div class="starup-kicker">ALL STATS BOOSTED</div>
+      <div class="starup-big" id="starup-big">⭐</div>
+      <div class="starup-title">STAR UP!</div>
+      <div class="starup-level" id="starup-level">★ Lv 1</div>
+      <p class="starup-note" id="starup-note">Bolt Buggy powered up!</p>
+      <button id="starup-close" class="btn btn-primary btn-lg">Awesome!</button>
     </div>
   </div>
 
