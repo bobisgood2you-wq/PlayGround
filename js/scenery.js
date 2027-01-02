@@ -557,6 +557,87 @@ export const BG = {
       ctx.fillStyle = pick(rng, ['rgba(0,240,255,0.5)', 'rgba(255,61,242,0.42)', 'rgba(255,255,255,0.45)']);
       circ(ctx, rng() * W, rng() * H, rnd(rng, 1.2, 3)); ctx.fill();
     }
+  },
+
+  'Cyber Harbor'(ctx, rng) {
+    ctx.fillStyle = lin(ctx, 0, 0, W, H, [[0, '#03101F'], [0.45, '#06213B'], [1, '#0A3354']]); ctx.fillRect(0, 0, W, H);
+    // Caustic harbour water ripples.
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 150; i++) {
+      const x = rng() * W, y = rng() * H, w = rnd(rng, 30, 110);
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(0,255,213,0.16)' : i % 3 === 1 ? 'rgba(90,170,255,0.13)' : 'rgba(255,61,154,0.10)';
+      ctx.lineWidth = rnd(rng, 2, 4.5);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + w / 2, y - 8, x + w, y); ctx.stroke();
+    }
+    // Dockside piers and container quays around the edges.
+    const quays = [[0, 120, 340, 150], [0, H - 270, 360, 160], [W, 110, 330, 160], [W, H - 280, 350, 160], [980, 0, 420, 110], [960, H, 440, 120]];
+    for (const [qx, qy, qw, qh] of quays) {
+      const left = qx === 0 ? 0 : qx === W ? W - qw : qx - qw / 2;
+      const top = qy === 0 ? 0 : qy === H ? H - qh : qy;
+      ctx.fillStyle = '#10243D'; rr(ctx, left, top, qw, qh, 20); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,255,213,0.34)'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.07)'; ctx.lineWidth = 2;
+      for (let k = left + 28; k < left + qw - 16; k += 42) { ctx.beginPath(); ctx.moveTo(k, top + 14); ctx.lineTo(k, top + qh - 14); ctx.stroke(); }
+    }
+    // Distant neon skyline strip at the top.
+    for (let i = 0; i < 26; i++) {
+      const bw = rnd(rng, 34, 82), bh = rnd(rng, 60, 190), bx = i * 96 + rnd(rng, 0, 26);
+      ctx.fillStyle = 'rgba(8,18,42,0.72)'; ctx.fillRect(bx, 0, bw, bh);
+      const nc = pick(rng, ['#00FFD5', '#FF3D9A', '#7DF9FF', '#FFD166']);
+      ctx.save(); ctx.shadowColor = nc; ctx.shadowBlur = 12; ctx.fillStyle = nc; ctx.globalAlpha = 0.75;
+      for (let k = 0; k < 4; k++) if (rng() > 0.4) ctx.fillRect(bx + 8, 14 + k * 22, bw - 16, 4);
+      ctx.restore();
+    }
+    // Neon reflections in the water.
+    for (let i = 0; i < 24; i++) {
+      const x = rng() * W, y = 200 + rng() * (H - 300), r = rnd(rng, 70, 180);
+      const c = pick(rng, ['rgba(0,255,213,0.16)', 'rgba(255,61,154,0.15)', 'rgba(125,249,255,0.13)']);
+      ctx.fillStyle = rad(ctx, x, y, 0, r, [[0, c], [1, 'rgba(0,0,0,0)']]); circ(ctx, x, y, r); ctx.fill();
+    }
+    for (let i = 0; i < 60; i++) {
+      ctx.fillStyle = pick(rng, ['rgba(0,255,213,0.55)', 'rgba(125,249,255,0.45)', 'rgba(255,255,255,0.35)']);
+      circ(ctx, rng() * W, rng() * H, rnd(rng, 1.2, 2.6)); ctx.fill();
+    }
+  },
+
+  'Skyway Grid'(ctx, rng) {
+    ctx.fillStyle = lin(ctx, 0, 0, W, H, [[0, '#1A1040'], [0.45, '#3B2A78'], [1, '#6D4AC0']]); ctx.fillRect(0, 0, W, H);
+    // Sea of clouds under the floating city.
+    for (let i = 0; i < 42; i++) {
+      const x = rng() * W, y = rng() * H, r = rnd(rng, 90, 240);
+      ctx.fillStyle = rad(ctx, x, y, 0, r, [[0, i % 2 ? 'rgba(255,255,255,0.16)' : 'rgba(180,140,255,0.18)'], [1, 'rgba(255,255,255,0)']]);
+      circ(ctx, x, y, r); ctx.fill();
+    }
+    // Floating platform pads.
+    const pads = [[220, 240, 240], [1200, 140, 300], [2130, 320, 230], [250, 1320, 240], [1220, 1460, 280], [2140, 1320, 240]];
+    for (const [px, py, pr] of pads) {
+      ctx.fillStyle = 'rgba(9,8,34,0.45)'; circ(ctx, px + 14, py + 18, pr); ctx.fill();
+      ctx.fillStyle = '#1B1442'; circ(ctx, px, py, pr); ctx.fill();
+      ctx.strokeStyle = 'rgba(192,132,252,0.55)'; ctx.lineWidth = 5; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,209,102,0.35)'; ctx.lineWidth = 3; ctx.setLineDash([16, 18]); circ(ctx, px, py, pr * 0.72); ctx.stroke(); ctx.setLineDash([]);
+    }
+    // Glowing sky-lane grid lines.
+    ctx.save(); ctx.globalAlpha = 0.22;
+    for (let x = 0; x <= W; x += 160) {
+      ctx.strokeStyle = x % 320 === 0 ? '#C084FC' : '#FFD166'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = 0; y <= H; y += 160) {
+      ctx.strokeStyle = y % 320 === 0 ? '#FFD166' : '#C084FC'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+    ctx.restore();
+    // Hover traffic trails.
+    for (let i = 0; i < 32; i++) {
+      const x = rng() * W, y = rng() * H, len = rnd(rng, 40, 130);
+      ctx.strokeStyle = pick(rng, ['rgba(255,209,102,0.35)', 'rgba(0,245,255,0.32)', 'rgba(255,255,255,0.22)']);
+      ctx.lineWidth = rnd(rng, 2, 4); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y + rnd(rng, -16, 16)); ctx.stroke();
+    }
+    for (let i = 0; i < 90; i++) {
+      ctx.fillStyle = pick(rng, ['rgba(255,255,255,0.65)', 'rgba(255,224,150,0.6)', 'rgba(190,160,255,0.6)']);
+      circ(ctx, rng() * W, rng() * H, rnd(rng, 1, 2.8)); ctx.fill();
+    }
   }
 };
 

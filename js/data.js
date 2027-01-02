@@ -136,6 +136,27 @@ export const CARS = [
     stats: { speed: 10, accel: 10, handling: 9 },
     palette: { body: '#141A28', body2: '#070B14', roof: '#1F2A44', accent: '#00F5FF', glass: '#0B1224', glow: '#FF3DF2' },
     number: 0
+  },
+  {
+    id: 'titan', name: 'Titan Warlord', price: 8200, style: 'mech',
+    tagline: 'A six-wheeled juggernaut plated in gunmetal and pure attitude.',
+    stats: { speed: 10, accel: 8, handling: 8 },
+    palette: { body: '#4E5A78', body2: '#232A40', roof: '#FF7A1A', accent: '#FFB020', glass: '#101526', glow: '#FF7A1A' },
+    number: 66
+  },
+  {
+    id: 'nova', name: 'Nova Pulse', price: 11500, style: 'quantum',
+    tagline: 'A hovering prototype wrapped in a crackling plasma aura.',
+    stats: { speed: 10, accel: 10, handling: 9 },
+    palette: { body: '#7A4DFF', body2: '#2E1B86', roof: '#00F5FF', accent: '#7DF9FF', glass: '#0E1030', glow: '#B56BFF' },
+    number: 77
+  },
+  {
+    id: 'sovereign', name: 'Sovereign X', price: 16000, style: 'sovereign',
+    tagline: 'The crown jewel of the garage. Gold, glass and limitless speed.',
+    stats: { speed: 10, accel: 10, handling: 10 },
+    palette: { body: '#F3C64B', body2: '#9C6B12', roof: '#FFF6DA', accent: '#FFFFFF', glass: '#1A1430', glow: '#FFE066' },
+    number: 1
   }
 ];
 
@@ -265,10 +286,24 @@ const ALL_TRACKS = [
     targetTime: 41.0, difficulty: 3, fx: 'stars', glow: '#00F0FF',
     palette: { bg1: '#050A22', bg2: '#111B49', surface: '#1B233C', border: '#050914', curbA: '#00F0FF', curbB: '#FF3DF2', lane: '#7DF9FF', laneStyle: 'dash' },
     points: [[1237,1464],[1616,1343],[1774,1090],[1860,886],[2036,645],[2009,323],[1607,155],[1170,246],[877,378],[567,481],[313,684],[335,960],[556,1180],[843,1366]]
+  },
+  {
+    id: 'cyberharbor', env: 'Cyber Harbor', name: 'Neon Harbor',
+    tagline: 'Holographic cranes and glowing docks over midnight water.',
+    targetTime: 41.5, difficulty: 3, fx: 'stars', glow: '#00FFD5',
+    palette: { bg1: '#041326', bg2: '#0A2A4A', surface: '#182B4A', border: '#06101F', curbA: '#00FFD5', curbB: '#FF3D9A', lane: '#7DF9FF', laneStyle: 'arrows' },
+    points: [[1118,1418],[1492,1388],[1856,1252],[2104,1010],[2082,724],[1858,504],[1560,364],[1228,238],[826,208],[478,370],[318,648],[398,934],[604,1152],[846,1342]]
+  },
+  {
+    id: 'skyway', env: 'Skyway Grid', name: 'Skyway Grid',
+    tagline: 'Floating sky lanes above the clouds in a city on stilts.',
+    targetTime: 40.5, difficulty: 3, fx: 'stars', glow: '#B26BFF',
+    palette: { bg1: '#1A1040', bg2: '#402A86', surface: '#2B2352', border: '#130A2C', curbA: '#C084FC', curbB: '#FFD166', lane: '#FFE9A8', laneStyle: 'diamond' },
+    points: [[1280,1432],[1648,1338],[1882,1118],[1884,846],[2048,606],[1886,320],[1508,186],[1122,214],[780,354],[566,574],[302,772],[334,1058],[622,1224],[928,1340]]
   }
 ];
 
-// 12 selectable circuits, balanced across Easy / Medium / Hard. The remaining
+// 14 selectable circuits, balanced across Easy / Medium / Hard. The remaining
 // themed environments stay available in the data as bonus scenery for tests.
 export const TRACKS = ALL_TRACKS.filter(t => t.playable !== false);
 export const EXTRA_TRACKS = ALL_TRACKS.filter(t => t.playable === false);

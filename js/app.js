@@ -1,5 +1,5 @@
 // Turbo Town — app shell, menus, garage, shop, race wiring and results.
-import { TRACKS, CARS, CAR_ITEMS, ITEM_IDS, DIFFICULTY, LAPS, RACERS, FIRST_CLEAR_BONUS } from './data.js';
+import { TRACKS, CARS, CAR_ITEMS, ITEM_IDS, DIFFICULTY, LAPS, RACERS, FIRST_CLEAR_BONUS, PAINTS } from './data.js';
 import { makeThumbnail, formatTime } from './world.js';
 import { renderCarPreview } from './karts.js';
 import { store } from './store.js';
@@ -22,13 +22,15 @@ const input = { left: false, right: false, gas: false, brake: false };
 const thumbCache = new Map();
 let race = null;
 let raceTrack = null;
+let raceMode = 'race';
 let currentScreen = 'home';
 let trackFilter = 'all';
 let garageFocus = null;
 let shopFocus = null;
 let thumbObserver = null;
 let appToastTimer = 0;
-const hudCache = { place: '', lap: '', time: '', item: undefined, count: null };
+let shopTimerId = 0;
+const hudCache = { place: '', lap: '', time: '', item: undefined, count: null, target: '', mode: '' };
 
 // ------------------------------------------------------------------
 // Small helpers
@@ -52,6 +54,19 @@ function updateCoins(animate) {
       el.textContent = text;
       if (animate) {
         const pill = el.closest('.coin-pill');
+        if (pill) { pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump'); }
+      }
+    }
+  });
+}
+
+function updateBlueprints(animate) {
+  const text = store.state.blueprints.toLocaleString('en-US');
+  document.querySelectorAll('.bp-count').forEach(el => {
+    if (el.textContent !== text) {
+      el.textContent = text;
+      if (animate) {
+        const pill = el.closest('.shop-wallet') || el.closest('.bp-pill');
         if (pill) { pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump'); }
       }
     }
@@ -87,7 +102,7 @@ function showScreen(name) {
   if (name === 'home') renderHome();
   else if (name === 'tracks') renderTracks();
   else if (name === 'garage') renderGarage();
-  else if (name === 'shop') renderShop();
+  else if (name === 'shop') { store.ensureShopOffers(); updateShopTimer(); renderShop(); }
 }
 
 // ------------------------------------------------------------------
@@ -134,8 +149,11 @@ function renderHome() {
 function trackCardHTML(track) {
   const cleared = !!store.state.completed[track.id];
   const best = store.state.bestTimes[track.id];
+  const trialBest = store.state.trialBest[track.id];
+  const beaten = !!store.state.trialBeaten[track.id];
   const diff = DIFFICULTY[track.difficulty];
-  return `<article class="track-card" data-id="${track.id}">
+  const glow = track.glow || track.palette.curbA || '#7b4dff';
+  return `<article class="track-card" data-id="${track.id}" style="--glow:${glow}">
     <div class="track-thumb-wrap" data-race="${track.id}">
       <div class="track-thumb-placeholder"></div>
       <span class="badge diff-${track.difficulty}">${diff.label}</span>
@@ -144,13 +162,18 @@ function trackCardHTML(track) {
     <div class="track-body">
       <div class="track-title-row"><h3>${track.name}</h3><span class="track-env">${track.env}</span></div>
       <p class="track-tagline">${track.tagline}</p>
+      <div class="track-meta">
+        <span class="meta-pill target">🎯 Beat ${formatTime(track.targetTime)}</span>
+        ${trialBest ? `<span class="meta-pill">⏱ ${formatTime(trialBest)}${beaten ? ' ✓' : ''}</span>` : best ? `<span class="meta-pill">⏱ ${formatTime(best)}</span>` : ''}
+        ${!cleared ? `<span class="meta-pill gold">🪙 +${FIRST_CLEAR_BONUS} first clear</span>` : ''}
+        <span class="meta-pill dim">${LAPS} laps</span>
+      </div>
       <div class="track-foot">
-        <div class="track-meta">
-          ${best ? `<span class="meta-pill">⏱ ${formatTime(best)}</span>` : ''}
-          ${!cleared ? `<span class="meta-pill gold">🪙 +${FIRST_CLEAR_BONUS} first clear</span>` : ''}
-          <span class="meta-pill dim">${LAPS} laps</span>
+        <span class="track-mode-hint">Auto-drive on · steer to swerve</span>
+        <div class="track-actions">
+          <button class="btn btn-trial" data-trial="${track.id}">⏱ Trial</button>
+          <button class="btn btn-race" data-race="${track.id}">Race ▶</button>
         </div>
-        <button class="btn btn-race" data-race="${track.id}">Race ▶</button>
       </div>
     </div>
   </article>`;
@@ -162,7 +185,7 @@ function renderFilters() {
 
 function renderTracks() {
   renderFilters();
-  $('tracks-sub').textContent = `${TRACKS.length} circuits · ${LAPS} laps · ${RACERS - 1} rivals`;
+  $('tracks-sub').textContent = `${TRACKS.length} circuits · ${LAPS} laps · Race or Time Trial`;
   const list = TRACKS.filter(t => {
     if (trackFilter === 'all') return true;
     if (trackFilter === 'cleared') return !!store.state.completed[t.id];
@@ -220,10 +243,20 @@ function renderGarage() {
   $('garage-tagline').textContent = car.tagline;
   $('garage-stats').innerHTML = statsHTML(car);
   $('garage-count').textContent = `${store.state.owned.length} / ${CARS.length}`;
+  const baseCar = CARS.find(c => c.id === garageFocus) || CARS[0];
+  const currentPaint = store.paintOf(garageFocus);
+  const paint = PAINTS.find(p => p.id === currentPaint) || PAINTS[0];
+  $('paint-name').textContent = paint.name;
+  $('paint-picker').innerHTML = PAINTS.map(p => {
+    const selected = p.id === currentPaint;
+    const c1 = p.body || baseCar.palette.body;
+    const c2 = p.body2 || baseCar.palette.body2;
+    return `<button class="paint-swatch${selected ? ' selected' : ''}${p.id === 'stock' ? ' stock' : ''}" data-paint="${p.id}" style="--c1:${c1};--c2:${c2};--cglow:${p.glow || baseCar.palette.glow}" aria-label="${p.name} paint" title="${p.name}">${p.id === 'stock' ? '★' : ''}</button>`;
+  }).join('');
   $('garage-grid').innerHTML = CARS.map(c => {
     const owned = store.isOwned(c.id);
     const equipped = store.state.car === c.id;
-    const status = equipped ? '✓ Equipped' : owned ? (c.id === garageFocus ? 'Selected' : 'Tap to equip') : `🔒 ${c.price.toLocaleString('en-US')} in Shop`;
+    const status = equipped ? '✓ Equipped' : owned ? (c.id === garageFocus ? 'Selected' : 'Tap to equip') : '🔒 Unlock in Shop';
     return `<button class="car-card${equipped ? ' equipped' : ''}${owned ? '' : ' locked'}" data-car="${c.id}">
       <canvas class="cc-preview" data-car="${c.id}"></canvas>
       <div class="cc-name">${c.name}</div>
@@ -262,29 +295,33 @@ function onGarageClick(e) {
 // ------------------------------------------------------------------
 // SHOP
 // ------------------------------------------------------------------
-function shopCardHTML(c) {
+function shopCardHTML(c, offer) {
   const owned = store.isOwned(c.id);
   const equipped = store.state.car === c.id;
-  const canAfford = store.state.coins >= c.price;
+  const cost = offer.cost || 1;
+  const lucky = !!offer.lucky;
+  const canAfford = store.state.blueprints >= cost;
   let action;
   if (equipped) action = `<button class="btn-buy equipped" disabled>✓ Equipped</button>`;
   else if (owned) action = `<button class="btn-buy equip" data-action="equip" data-car="${c.id}">Equip</button>`;
-  else if (canAfford) action = `<button class="btn-buy" data-action="buy" data-car="${c.id}">Buy · 🪙 ${c.price.toLocaleString('en-US')}</button>`;
-  else action = `<button class="btn-buy cant" data-action="buy" data-car="${c.id}">Need 🪙 ${(c.price - store.state.coins).toLocaleString('en-US')} more</button>`;
+  else if (canAfford) action = `<button class="btn-buy${lucky ? ' lucky' : ''}" data-action="buy" data-car="${c.id}" data-cost="${cost}">Buy · 📐 ${cost}</button>`;
+  else action = `<button class="btn-buy cant" data-action="buy" data-car="${c.id}" data-cost="${cost}">Need ${cost - store.state.blueprints} more 📐</button>`;
   const mini = STAT_DEFS.map(([key, label]) => `
     <div class="mini-stat"><span>${label.slice(0, 3).toUpperCase()}</span><div class="ms-bar"><div class="ms-fill" style="width:${c.stats[key] * 10}%"></div></div><b>${c.stats[key]}</b></div>`).join('');
-  return `<article class="shop-card${owned ? ' owned' : ''}${equipped ? ' equipped' : ''}${shopFocus === c.id ? ' in-shop' : ''}" data-car="${c.id}">
+  return `<article class="shop-card${owned ? ' owned' : ''}${equipped ? ' equipped' : ''}${lucky ? ' lucky' : ''}${shopFocus === c.id ? ' in-shop' : ''}" data-car="${c.id}">
     <div class="sc-preview">
       <canvas data-car="${c.id}"></canvas>
-      <span class="sc-price-tag">🪙 ${c.price.toLocaleString('en-US')}</span>
+      <span class="sc-price-tag">${lucky ? '🍀 Lucky · ' : ''}📐 ${cost}</span>
+      ${lucky ? '<span class="sc-lucky">LUCKY</span>' : ''}
     </div>
     <div class="sc-info">
       <div class="sc-name">
         <h3>${c.name}</h3>
         ${owned ? `<span class="sc-tag green">Owned</span>` : ''}
         ${equipped ? `<span class="sc-tag">Equipped</span>` : ''}
+        ${lucky ? '<span class="sc-tag gold">Lucky Pick</span>' : ''}
       </div>
-      <p class="sc-desc">${c.tagline}</p>
+      <p class="sc-desc">${c.tagline} <span class="sc-value">🪙 ${c.price.toLocaleString('en-US')} value</span></p>
       <div class="sc-stats">${mini}</div>
       ${action}
     </div>
@@ -292,8 +329,15 @@ function shopCardHTML(c) {
 }
 
 function renderShop() {
-  const list = CARS.filter(c => c.price > 0).sort((a, b) => a.price - b.price);
-  $('shop-list').innerHTML = list.map(shopCardHTML).join('');
+  store.ensureShopOffers();
+  const offers = store.state.shopOffers
+    .map(o => ({ ...o, car: CARS.find(c => c.id === o.carId) }))
+    .filter(o => o.car);
+  if (!offers.length) {
+    $('shop-list').innerHTML = '<div class="empty-note">You own every kart in Turbo Town! 🏆<br>Show off your paint jobs in the garage.</div>';
+    return;
+  }
+  $('shop-list').innerHTML = offers.map(o => shopCardHTML(o.car, o)).join('');
   const scrollTop = $('screens').scrollTop;
   requestAnimationFrame(() => {
     $('shop-list').querySelectorAll('canvas[data-car]').forEach(cv => {
@@ -303,20 +347,34 @@ function renderShop() {
   });
 }
 
+function updateShopTimer() {
+  const changed = store.ensureShopOffers();
+  const left = Math.max(0, store.state.shopNextRefresh - Date.now());
+  const m = Math.floor(left / 60000), s = Math.floor((left % 60000) / 1000);
+  const el = $('shop-timer');
+  if (el) el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  if (changed) {
+    updateBlueprints(false);
+    if (currentScreen === 'shop') renderShop();
+  }
+}
+
 function onShopClick(e) {
   const btn = e.target.closest('[data-action]');
   if (!btn) return;
   const action = btn.dataset.action, id = btn.dataset.car;
   const car = store.car(id);
   if (action === 'buy') {
-    if (store.state.coins < car.price) {
+    const offer = store.state.shopOffers.find(o => o.carId === id);
+    const cost = Math.max(1, Math.floor(+(btn.dataset.cost || offer?.cost || 1)));
+    if (store.state.blueprints < cost) {
       sound.deny();
-      showAppToast(`You need ${(car.price - store.state.coins).toLocaleString('en-US')} more coins — go win some races!`);
+      showAppToast(`You need ${cost - store.state.blueprints} more blueprint${cost - store.state.blueprints === 1 ? '' : 's'} — race, podium or beat time trials!`);
       return;
     }
-    if (store.buyCar(id)) {
+    if (store.buyCar(id, cost)) {
       sound.buy();
-      updateCoins(true);
+      updateBlueprints(true);
       showAppToast(`🎉 ${car.name} unlocked and equipped!`);
       renderShop();
     }
@@ -332,7 +390,7 @@ function onShopClick(e) {
 // ------------------------------------------------------------------
 // RACE
 // ------------------------------------------------------------------
-function clearInputs() { input.left = input.right = input.gas = input.brake = false; document.querySelectorAll('.ctrl.pressed').forEach(b => b.classList.remove('pressed')); }
+function clearInputs() { input.left = input.right = input.brake = false; document.querySelectorAll('.ctrl.pressed').forEach(b => b.classList.remove('pressed')); }
 
 function bindHold(btn, on, off) {
   const down = (e) => {
@@ -366,8 +424,11 @@ function setItemButton(item, color, name) {
 }
 
 function resetHud() {
-  hudCache.place = ''; hudCache.lap = ''; hudCache.time = ''; hudCache.item = undefined; hudCache.count = null;
-  $('hud-pos').textContent = '6th'; $('hud-lap').textContent = `LAP 1/${LAPS}`; $('hud-time').textContent = '0:00.00';
+  hudCache.place = ''; hudCache.lap = ''; hudCache.time = ''; hudCache.item = undefined; hudCache.count = null; hudCache.target = ''; hudCache.mode = '';
+  $('hud-pos').textContent = raceMode === 'trial' ? 'SOLO' : '6th';
+  $('hud-pos-total').textContent = raceMode === 'trial' ? '' : '/ 6';
+  $('hud-lap').textContent = `LAP 1/${LAPS}`; $('hud-time').textContent = '0:00.00';
+  $('hud-target').classList.toggle('hidden', raceMode !== 'trial');
   setItemButton(null);
   $('countdown').classList.remove('show'); $('countdown').textContent = '';
   $('banner').classList.remove('show'); $('banner').textContent = '';
@@ -388,8 +449,28 @@ function updateHud(h) {
     hudCache.count = 0;
     $('countdown').classList.remove('show');
   }
-  const place = ordinal(h.place);
-  if (place !== hudCache.place) { hudCache.place = place; $('hud-pos').textContent = place; }
+  const trial = h.mode === 'trial';
+  if (hudCache.mode !== h.mode) {
+    hudCache.mode = h.mode;
+    $('race-layer').classList.toggle('trial-mode', trial);
+    $('hud-target').classList.toggle('hidden', !trial);
+  }
+  if (trial) {
+    if (hudCache.place !== 'SOLO') {
+      hudCache.place = 'SOLO';
+      $('hud-pos').textContent = 'SOLO';
+      $('hud-pos-total').textContent = '';
+    }
+    const targetText = `🎯 ${formatTime(h.target)}`;
+    if (targetText !== hudCache.target) { hudCache.target = targetText; $('hud-target').textContent = targetText; }
+  } else {
+    const place = ordinal(h.place);
+    if (place !== hudCache.place) {
+      hudCache.place = place;
+      $('hud-pos').textContent = place;
+      $('hud-pos-total').textContent = `/ ${h.total}`;
+    }
+  }
   const lap = `LAP ${h.lap}/${h.totalLaps}`;
   if (lap !== hudCache.lap) { hudCache.lap = lap; $('hud-lap').textContent = lap; }
   const time = formatTime(h.time);
@@ -429,7 +510,7 @@ function buildRace(track) {
   try {
     race = new Race({
       canvas: $('race-canvas'), minimap: $('minimap'), track, car: store.car(), sound, input,
-      onHud: updateHud, onToast: raceToast, onBanner: raceBanner, onFinish: handleFinish
+      mode: raceMode, onHud: updateHud, onToast: raceToast, onBanner: raceBanner, onFinish: handleFinish
     });
     resetHud();
     race.start();
@@ -442,18 +523,25 @@ function buildRace(track) {
   }
 }
 
-function startRace(trackId) {
+function startRace(trackId, mode = 'race') {
   const track = TRACKS.find(t => t.id === trackId);
   if (!track) return;
   sound.unlock(); sound.click();
   destroyRace();
   raceTrack = track;
+  raceMode = mode === 'trial' ? 'trial' : 'race';
   $('results-layer').classList.add('hidden');
   $('pause-overlay').classList.add('hidden');
-  $('loading-title').textContent = `Loading ${track.name}...`;
+  $('loading-title').textContent = raceMode === 'trial'
+    ? `Time Trial · ${track.name} (beat ${formatTime(track.targetTime)})`
+    : `Loading ${track.name}...`;
+  $('loading-sub').textContent = raceMode === 'trial'
+    ? 'Solo run — no rivals, no power-ups, pure driving'
+    : 'Auto-drive enabled — you steer and fire items';
   $('loading-overlay').classList.remove('hidden');
-  $('pause-track').textContent = track.name;
+  $('pause-track').textContent = raceMode === 'trial' ? `Time Trial · ${track.name}` : track.name;
   $('race-layer').classList.remove('hidden');
+  $('race-layer').classList.toggle('trial-mode', raceMode === 'trial');
   clearInputs(); resetHud();
   requestAnimationFrame(() => {
     setTimeout(() => {
@@ -488,8 +576,9 @@ function resumeRace() {
 function restartRace() {
   const id = raceTrack?.id;
   if (!id) return;
+  const mode = raceMode;
   leaveRace();
-  startRace(id);
+  startRace(id, mode);
 }
 
 function quitRace() {
@@ -508,38 +597,74 @@ function quitRace() {
 // RESULTS
 // ------------------------------------------------------------------
 function handleFinish(result) {
-  const rewards = store.recordRace(result.track, result.placement, result.time);
+  const trial = result.mode === 'trial';
+  const rewards = trial
+    ? store.recordTrial(result.track, result.time)
+    : store.recordRace(result.track, result.placement, result.time);
   destroyRace();
   $('race-layer').classList.add('hidden');
   $('pause-overlay').classList.add('hidden');
   updateCoins(true);
+  updateBlueprints(true);
   sound.coin();
   renderResults(result, rewards);
   $('results-layer').classList.remove('hidden');
   $('results-layer').scrollTop = 0;
 }
 
+function rewardRowsHTML(rows) {
+  return rows.map(r => {
+    const zero = r.zero ?? r.value <= 0;
+    const val = r.raw ?? (zero ? (r.zeroText || '+0') : `+${r.value.toLocaleString('en-US')}`);
+    return `<div class="reward-row${zero ? ' zero' : ''}"><span>${r.label}</span><b>${val}</b></div>`;
+  }).join('');
+}
+
 function renderResults(result, rewards) {
-  const place = result.placement;
   const medal = $('results-medal');
+  $('results-time').textContent = formatTime(result.time);
+  const bestChip = $('results-best-chip');
+
+  if (result.mode === 'trial') {
+    const beat = rewards.beat;
+    medal.textContent = beat ? '🏆' : '⏱';
+    medal.className = 'medal' + (beat ? '' : ' plain');
+    $('results-title').textContent = beat ? 'Target Beaten!' : 'Trial Complete';
+    $('results-sub').textContent = `${result.track.name} · Time Trial · Beat ${formatTime(rewards.target)}`;
+    bestChip.classList.toggle('hidden', !(rewards.firstBeat || rewards.newBest));
+    bestChip.textContent = rewards.firstBeat ? 'TARGET BEAT!' : 'NEW BEST!';
+    $('results-rewards').innerHTML = rewardRowsHTML([
+      { label: 'Time trial finish', value: rewards.finishCoins },
+      { label: 'Beat the target', value: rewards.beatBonus, zeroText: 'Missed target' },
+      { label: 'First target clear', value: rewards.firstBeatBonus, zero: !rewards.firstBeat, zeroText: beat ? 'Already beaten' : 'Not beaten yet' },
+      { label: 'Blueprints earned', raw: rewards.blueprints ? `+${rewards.blueprints} 📐` : 'None', zero: rewards.blueprints <= 0 }
+    ]);
+    $('results-total').textContent = `+${rewards.total.toLocaleString('en-US')}`;
+    const diff = result.time - rewards.target;
+    const note = beat
+      ? `You beat the target by ${formatTime(Math.max(0, -diff))} — solo, no power-ups, pure driving!`
+      : `You missed the target by ${formatTime(Math.max(0, diff))}. Steer clean lines and try again!`;
+    $('results-board').innerHTML = `<div class="board-title">Time Trial</div>
+      <div class="board-row"><span class="br-pos">🎯</span><span class="br-dot" style="background:#ffd23f"></span><span class="br-name">Target to beat</span><span class="br-time">${formatTime(rewards.target)}</span></div>
+      <div class="board-row me"><span class="br-pos">🏁</span><span class="br-dot" style="background:${result.standings[0]?.color || '#7b4dff'}"></span><span class="br-name">Your time</span><span class="br-time">${formatTime(result.time)}</span></div>
+      <div class="board-note">${note}</div>`;
+    return;
+  }
+
+  const place = result.placement;
   medal.textContent = place === 1 ? '🏆' : place === 2 ? '🥈' : place === 3 ? '🥉' : '🏁';
   medal.className = 'medal' + (place === 2 ? ' silver' : place === 3 ? ' bronze' : place > 3 ? ' plain' : '');
   $('results-title').textContent = `${ordinal(place)} Place!`;
-  $('results-sub').textContent = `${result.track.name} · ${DIFFICULTY[result.track.difficulty].label}`;
-  $('results-time').textContent = formatTime(result.time);
-  $('results-best-chip').classList.toggle('hidden', !rewards.newBest);
-  if (rewards.newBest) $('results-best-chip').textContent = rewards.firstTime ? 'FIRST CLEAR!' : 'NEW BEST!';
+  $('results-sub').textContent = `${result.track.name} · ${DIFFICULTY[result.track.difficulty].label} · 🎯 ${formatTime(result.track.targetTime)}`;
+  bestChip.classList.toggle('hidden', !rewards.newBest);
+  if (rewards.newBest) bestChip.textContent = rewards.firstTime ? 'FIRST CLEAR!' : 'NEW BEST!';
 
-  const rows = [
-    { label: `${ordinal(place)} place finish`, value: rewards.base, show: true },
-    { label: 'First clear bonus', value: rewards.firstClear, show: rewards.firstClear > 0, zeroText: 'Already claimed' },
-    { label: `Difficulty bonus · ${DIFFICULTY[result.track.difficulty].label}`, value: rewards.diff, show: true, zeroText: '+0' }
-  ];
-  $('results-rewards').innerHTML = rows.map(r => {
-    const zero = r.value <= 0;
-    const val = zero ? (r.zeroText || '+0') : `+${r.value.toLocaleString('en-US')}`;
-    return `<div class="reward-row${zero ? ' zero' : ''}"><span>${r.label}</span><b>${val}</b></div>`;
-  }).join('');
+  $('results-rewards').innerHTML = rewardRowsHTML([
+    { label: `${ordinal(place)} place finish`, value: rewards.base },
+    { label: 'First clear bonus', value: rewards.firstClear, zeroText: 'Already claimed' },
+    { label: `Difficulty bonus · ${DIFFICULTY[result.track.difficulty].label}`, value: rewards.diff, zeroText: '+0' },
+    { label: 'Blueprints earned', raw: rewards.blueprints ? `+${rewards.blueprints} 📐` : 'None', zero: rewards.blueprints <= 0 }
+  ]);
   $('results-total').textContent = `+${rewards.total.toLocaleString('en-US')}`;
 
   $('results-board').innerHTML = `<div class="board-title">Race Results</div>` + result.standings.map(s => `
@@ -590,18 +715,27 @@ function bindInputs() {
     renderTracks();
   });
   $('track-list').addEventListener('click', (e) => {
+    const trial = e.target.closest('[data-trial]');
+    if (trial) { startRace(trial.dataset.trial, 'trial'); return; }
     const target = e.target.closest('[data-race]');
-    if (target) startRace(target.dataset.race);
+    if (target) startRace(target.dataset.race, 'race');
   });
 
   // Garage / Shop
   $('garage-grid').addEventListener('click', onGarageClick);
+  $('paint-picker').addEventListener('click', (e) => {
+    const sw = e.target.closest('[data-paint]');
+    if (!sw || !garageFocus) return;
+    if (store.setPaint(garageFocus, sw.dataset.paint)) {
+      sound.select();
+      renderGarage();
+    }
+  });
   $('shop-list').addEventListener('click', onShopClick);
 
   // Race controls
   bindHold($('btn-left'), () => { input.left = true; }, () => { input.left = false; });
   bindHold($('btn-right'), () => { input.right = true; }, () => { input.right = false; });
-  bindHold($('btn-gas'), () => { input.gas = true; }, () => { input.gas = false; });
   bindHold($('btn-brake'), () => { input.brake = true; }, () => { input.brake = false; });
   $('item-btn').addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -617,7 +751,7 @@ function bindInputs() {
   $('btn-quit').addEventListener('click', quitRace);
 
   // Results
-  $('btn-again').addEventListener('click', () => { if (raceTrack) { hideResults(); startRace(raceTrack.id); } });
+  $('btn-again').addEventListener('click', () => { if (raceTrack) { hideResults(); startRace(raceTrack.id, raceMode); } });
   $('btn-change').addEventListener('click', () => { hideResults(); sound.click(); showScreen('tracks'); });
   $('btn-results-garage').addEventListener('click', () => { hideResults(); shopFocus = null; showScreen('garage'); });
 
@@ -632,7 +766,7 @@ function bindInputs() {
 
 const KEYMAP = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake'
+  ArrowDown: 'brake', KeyS: 'brake'
 };
 
 function onKeyDown(e) {
@@ -665,11 +799,15 @@ function onKeyUp(e) {
 // Boot
 // ------------------------------------------------------------------
 function init() {
+  store.ensureShopOffers();
   syncSoundUi();
   updateCoins(false);
+  updateBlueprints(false);
   renderHomeItems();
   bindInputs();
   showScreen('home');
+  updateShopTimer();
+  if (!shopTimerId) shopTimerId = setInterval(updateShopTimer, 1000);
 }
 
 async function boot() {
@@ -686,10 +824,12 @@ async function boot() {
 
 // Debug / test hooks.
 window.__turbo = {
-  store, input, TRACKS, CARS,
+  store, input, TRACKS, CARS, PAINTS,
   get race() { return race; },
+  get raceMode() { return raceMode; },
   get screen() { return currentScreen; },
-  startRace, showScreen, pauseRace, resumeRace, quitRace, restartRace, buildRace
+  startRace, showScreen, pauseRace, resumeRace, quitRace, restartRace, buildRace,
+  renderGarage, renderShop, updateShopTimer
 };
 
 boot();

@@ -75,16 +75,90 @@ function drawWheels(ctx, opts, wide = false) {
   }
 }
 
-function drawLights(ctx, P, hx, hy, tx = -23.8, ty = 8.2) {
+function drawBeams(ctx, P, opts, hx, hy) {
+  if (opts.beams === false) return;
+  const t = opts.time || 0;
+  const pulse = 0.88 + Math.sin(t * 5.2) * 0.12;
   ctx.save();
-  ctx.shadowColor = '#FFF3B0'; ctx.shadowBlur = 9;
-  ctx.fillStyle = '#FFF7D1';
+  ctx.globalCompositeOperation = 'lighter';
   for (const sy of [-1, 1]) {
-    ctx.beginPath(); ctx.ellipse(hx, sy * hy, 2.7, 2.1, sy * 0.25, 0, TAU); ctx.fill();
+    const g = ctx.createLinearGradient(hx, sy * hy, hx + 62, sy * hy * 3.1);
+    g.addColorStop(0, `rgba(255,248,205,${0.32 * pulse})`);
+    g.addColorStop(0.45, `rgba(255,236,160,${0.13 * pulse})`);
+    g.addColorStop(1, 'rgba(255,230,140,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(hx - 1.5, sy * hy - 2.6);
+    ctx.lineTo(hx + 64, sy * hy * 3.2 - 15);
+    ctx.lineTo(hx + 64, sy * hy * 3.2 + 15);
+    ctx.lineTo(hx - 1.5, sy * hy + 2.6);
+    ctx.closePath(); ctx.fill();
+  }
+  // Warm pool of light just ahead of the bumper.
+  const pool = ctx.createRadialGradient(hx + 16, 0, 2, hx + 16, 0, 30);
+  pool.addColorStop(0, `rgba(255,244,190,${0.20 * pulse})`);
+  pool.addColorStop(1, 'rgba(255,244,190,0)');
+  ctx.fillStyle = pool;
+  ctx.beginPath(); ctx.ellipse(hx + 16, 0, 28, 19, 0, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
+function drawLights(ctx, P, hx, hy, tx = -23.8, ty = 8.2, opts = {}) {
+  const pulse = 0.85 + Math.sin((opts.time || 0) * 5.2) * 0.15;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const sy of [-1, 1]) {
+    const halo = ctx.createRadialGradient(hx, sy * hy, 1, hx, sy * hy, 11);
+    halo.addColorStop(0, `rgba(255,250,225,${0.78 * pulse})`);
+    halo.addColorStop(0.35, `rgba(255,235,150,${0.40 * pulse})`);
+    halo.addColorStop(1, 'rgba(255,225,120,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(hx, sy * hy, 11, 0, TAU); ctx.fill();
   }
   ctx.restore();
-  ctx.fillStyle = '#FF3B4E';
+  ctx.save();
+  ctx.shadowColor = '#FFF3B0'; ctx.shadowBlur = 14;
+  ctx.fillStyle = '#FFFDF0';
+  for (const sy of [-1, 1]) {
+    ctx.beginPath(); ctx.ellipse(hx, sy * hy, 3, 2.4, sy * 0.25, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+  // Red tail-light glow.
+  ctx.save();
+  ctx.shadowColor = '#FF2A45'; ctx.shadowBlur = 10;
+  ctx.fillStyle = '#FF4A5E';
   for (const sy of [-1, 1]) { rr(ctx, tx - 1.2, sy * ty - 2.1, 2.6, 4.2, 1.1); ctx.fill(); }
+  ctx.restore();
+}
+
+// Extra bespoke details for the three premium karts.
+function drawMechKit(ctx, P, car) {
+  // Smokestacks and riveted armour.
+  for (const sy of [-1, 1]) {
+    ctx.fillStyle = '#20263A'; rr(ctx, -25, sy * 8.5 - 2.2, 8, 4.4, 2); ctx.fill();
+    ctx.fillStyle = P.accent; rr(ctx, -26.2, sy * 8.5 - 1.4, 2.2, 2.8, 1); ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1.2;
+  for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(-16, k * 4.6); ctx.lineTo(14, k * 4.6); ctx.stroke(); }
+  ctx.fillStyle = P.accent; rr(ctx, 17, -6.4, 6, 12.8, 2.4); ctx.fill();
+}
+function drawQuantumRings(ctx, P, time = 0) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [rx, ry, a] of [[28, 18, 0.32], [22, 13, 0.45]]) {
+    ctx.strokeStyle = rgba(P.accent, a + Math.sin(time * 4) * 0.06);
+    ctx.lineWidth = 2.2; ctx.shadowColor = P.glow; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawSovereignTrim(ctx, P) {
+  // Gold filigree + crown ornament.
+  ctx.strokeStyle = 'rgba(255,246,214,0.8)'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(20, -6); ctx.quadraticCurveTo(8, -9, -8, -7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(20, 6); ctx.quadraticCurveTo(8, 9, -8, 7); ctx.stroke();
+  ctx.fillStyle = '#FFF6DA'; poly(ctx, [[20, -3], [25, 0], [20, 3], [17, 0]], '#FFF6DA', 'rgba(120,80,0,0.4)', 1);
+  ctx.fillStyle = P.glow; circ(ctx, 20, 0, 1.6); ctx.fill();
 }
 
 function drawGlass(ctx, P, x, y, w, h, r) {
@@ -144,9 +218,9 @@ export function drawKart(ctx, car, x, y, angle, opts = {}) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = rad(ctx, 0, 2 * sc, 4 * sc, 60 * sc, [
-      [0, rgba(P.glow, 0.72)], [0.34, rgba(P.glow, 0.38)], [0.72, rgba(P.glow, 0.12)], [1, 'rgba(0,0,0,0)']
+      [0, rgba(P.glow, 0.56)], [0.34, rgba(P.glow, 0.28)], [0.72, rgba(P.glow, 0.09)], [1, 'rgba(0,0,0,0)']
     ]);
-    ctx.globalAlpha = 0.92 * alpha;
+    ctx.globalAlpha = 0.84 * alpha;
     ctx.beginPath(); ctx.ellipse(0, 3 * sc, 51 * sc, 37 * sc, 0, 0, TAU); ctx.fill();
     ctx.globalAlpha = 0.88 * alpha;
     ctx.strokeStyle = rgba(P.glow, 0.95); ctx.lineWidth = 3.2 * sc;
@@ -175,6 +249,9 @@ export function drawKart(ctx, car, x, y, angle, opts = {}) {
   ctx.rotate(angle);
   ctx.scale(sc, sc);
 
+  // Headlight beams shine forward under the body for every kart.
+  drawBeams(ctx, P, opts, 21.5, 7.8);
+
   // Player marker ring.
   if (opts.player) {
     ctx.save();
@@ -190,12 +267,26 @@ export function drawKart(ctx, car, x, y, angle, opts = {}) {
   const wheelWide = style === 'truck';
 
   // Wheels go under the body.
-  if (style === 'racer' || style === 'hyper') {
-    for (const [wx, wy] of [[15, -14.2], [15, 14.2], [-15.5, -14.2], [-15.5, 14.2]]) {
-      ctx.save(); ctx.translate(wx, wy); if (wx > 0) ctx.rotate((opts.steer || 0) * 0.42);
-      ctx.fillStyle = '#181A2B'; rr(ctx, -6.4, -3.8, 12.8, 7.6, 3); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.16)'; rr(ctx, -4.6, -2.7, 9.2, 1.9, 0.9); ctx.fill();
-      ctx.restore();
+  if (style === 'quantum') {
+    // Hover pod: no wheels, energy rings added after the body.
+  } else if (style === 'racer' || style === 'hyper' || style === 'mech' || style === 'sovereign') {
+    const wheelXs = style === 'mech' ? [16, 0, -16] : [[15, -14.2], [15, 14.2], [-15.5, -14.2], [-15.5, 14.2]].map(w => w[0]);
+    if (style === 'mech') {
+      for (const wx of wheelXs) for (const wy of [-15.2, 15.2]) {
+        ctx.save(); ctx.translate(wx, wy); if (wx > 0) ctx.rotate((opts.steer || 0) * 0.42);
+        ctx.fillStyle = '#151827'; rr(ctx, -6.6, -4.4, 13.2, 8.8, 3.4); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.18)'; rr(ctx, -4.8, -3.1, 9.6, 2.2, 1); ctx.fill();
+        ctx.fillStyle = '#303A55'; circ(ctx, 0, 0, 2); ctx.fill();
+        ctx.restore();
+      }
+    } else {
+      const ww = style === 'sovereign' ? 14.8 : 14.2;
+      for (const [wx, wy] of [[15, -ww], [15, ww], [-15.5, -ww], [-15.5, ww]]) {
+        ctx.save(); ctx.translate(wx, wy); if (wx > 0) ctx.rotate((opts.steer || 0) * 0.42);
+        ctx.fillStyle = '#181A2B'; rr(ctx, -6.4, -3.8, 12.8, 7.6, 3); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.16)'; rr(ctx, -4.6, -2.7, 9.2, 1.9, 0.9); ctx.fill();
+        ctx.restore();
+      }
     }
   } else {
     drawWheels(ctx, opts, wheelWide);
@@ -214,7 +305,7 @@ export function drawKart(ctx, car, x, y, angle, opts = {}) {
     // Mirrors.
     ctx.fillStyle = P.accent; for (const sy of [-1, 1]) { ctx.beginPath(); ctx.ellipse(7.2, sy * 14.6, 2.8, 2, 0, 0, TAU); ctx.fill(); }
     drawRoundel(ctx, { ...P, number: car.number }, -2.6, 0, 5.8);
-    drawLights(ctx, P, 21.5, 8);
+    drawLights(ctx, P, 21.5, 8, undefined, undefined, opts);
     // Tiny rear spoiler lip.
     ctx.fillStyle = P.body2; rr(ctx, -25.5, -11, 3.2, 22, 1.5); ctx.fill();
   } else if (style === 'bug') {
@@ -230,7 +321,7 @@ export function drawKart(ctx, car, x, y, angle, opts = {}) {
     ctx.fillStyle = P.accent; rr(ctx, -24, -2, 48, 2, 1); ctx.fill();
     for (const sy of [-1, 1]) { ctx.beginPath(); ctx.ellipse(7.5, sy * 14.8, 2.6, 1.9, 0, 0, TAU); ctx.fill(); }
     drawRoundel(ctx, { ...P, number: car.number }, -2.2, 0, 5.6);
-    drawLights(ctx, P, 20.5, 8);
+    drawLights(ctx, P, 20.5, 8, undefined, undefined, opts);
   } else if (style === 'truck') {
     ctx.fillStyle = grad; rr(ctx, -24, -13.2, 48, 26.4, 6); ctx.fill(); ctx.strokeStyle = outline; ctx.lineWidth = 2; ctx.stroke();
     // Cargo bed.
@@ -250,7 +341,7 @@ export function drawKart(ctx, car, x, y, angle, opts = {}) {
     ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1; ctx.stroke();
     // Door stripes.
     ctx.fillStyle = P.accent; rr(ctx, 2, -11.4, 8, 2, 1); ctx.fill(); rr(ctx, 2, 9.4, 8, 2, 1); ctx.fill();
-    drawLights(ctx, P, 22.2, 9.2);
+    drawLights(ctx, P, 22.2, 9.2, undefined, undefined, opts);
   } else if (style === 'racer') {
     // Side pods.
     ctx.fillStyle = P.body2;
@@ -272,7 +363,7 @@ export function drawKart(ctx, car, x, y, angle, opts = {}) {
     // Number shield on nose.
     ctx.fillStyle = 'rgba(255,255,255,0.92)'; circ(ctx, 14, 0, 3.9); ctx.fill();
     ctx.fillStyle = '#1D2238'; ctx.font = '800 5.2px "Baloo 2", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(car.number ?? ''), 14, 0.3);
-    drawLights(ctx, P, 21.5, 7.2, -23.8, 7.4);
+    drawLights(ctx, P, 21.5, 7.2, -23.8, 7.4, opts);
   } else if (style === 'ghost') {
     ctx.beginPath();
     ctx.moveTo(26, 0); ctx.bezierCurveTo(21, -6.5, 12, -9.5, 3, -11); ctx.lineTo(-13, -13); ctx.lineTo(-23, -16.5); ctx.lineTo(-20, -7.5); ctx.lineTo(-27, -4.5); ctx.lineTo(-24, -1.2); ctx.lineTo(-27, 1.2); ctx.lineTo(-24, 4.5); ctx.lineTo(-20, 7.5); ctx.lineTo(-23, 16.5); ctx.lineTo(-13, 13); ctx.lineTo(3, 11); ctx.bezierCurveTo(12, 9.5, 21, 6.5, 26, 0); ctx.closePath();
@@ -285,7 +376,7 @@ export function drawKart(ctx, car, x, y, angle, opts = {}) {
     drawGlass(ctx, P, 5.6, -8.2, 7.6, 16.4, 3.6);
     ctx.fillStyle = P.accent; for (const sy of [-1, 1]) { ctx.beginPath(); ctx.ellipse(7.4, sy * 15.4, 2.4, 1.8, 0, 0, TAU); ctx.fill(); }
     drawRoundel(ctx, { ...P, number: car.number }, -2.2, 0, 5.8, true);
-    drawLights(ctx, P, 21.8, 6.8, -22.5, 8.2);
+    drawLights(ctx, P, 21.8, 6.8, -22.5, 8.2, opts);
   } else if (style === 'futuristic') {
     // Side intakes.
     ctx.fillStyle = P.body2; rr(ctx, -14, -15.4, 22, 5.4, 2.6); ctx.fill(); rr(ctx, -14, 10, 22, 5.4, 2.6); ctx.fill();
@@ -306,7 +397,7 @@ export function drawKart(ctx, car, x, y, angle, opts = {}) {
     drawLeaf(ctx, -11, -9.5, 8.5, 2.5, P.accent, 'rgba(0,0,0,0.2)');
     drawLeaf(ctx, -11, 9.5, 8.5, -2.5, P.accent, 'rgba(0,0,0,0.2)');
     drawRoundel(ctx, { ...P, number: car.number }, -3.4, 0, 4.8, true);
-    drawLights(ctx, P, 21.2, 7.2, -23.5, 8.4);
+    drawLights(ctx, P, 21.2, 7.2, -23.5, 8.4, opts);
   } else if (style === 'dragon') {
     // Side spikes.
     ctx.fillStyle = P.body2;
@@ -328,7 +419,7 @@ export function drawKart(ctx, car, x, y, angle, opts = {}) {
     ctx.fillStyle = P.accent; for (const sy of [-1, 1]) { poly(ctx, [[7, sy * 14.4], [12, sy * 19], [10.5, sy * 13]], P.accent, 'rgba(0,0,0,0.35)', 1); }
     drawSpoiler(ctx, P, 32, -26, P.body2);
     drawRoundel(ctx, { ...P, number: car.number }, -1.6, 0, 5.6);
-    drawLights(ctx, P, 21.6, 7.4, -22, 8.2);
+    drawLights(ctx, P, 21.6, 7.4, -22, 8.2, opts);
   } else if (style === 'hyper') {
     // Rear wing & centre fin.
     ctx.fillStyle = P.body2; poly(ctx, [[-29, -17], [-22, -12.5], [-22, 12.5], [-29, 17], [-26.5, 0]], P.body2, 'rgba(0,0,0,0.4)', 1.5);
@@ -351,7 +442,54 @@ export function drawKart(ctx, car, x, y, angle, opts = {}) {
     ctx.save(); ctx.shadowColor = P.glow; ctx.shadowBlur = 8;
     for (const sy of [-1, 1]) { ctx.fillStyle = P.glow; circ(ctx, -25.6, sy * 4.4, 2); ctx.fill(); }
     ctx.restore();
-    drawLights(ctx, P, 22.5, 6.4, -23.6, 8.8);
+    drawLights(ctx, P, 22.5, 6.4, -23.6, 8.8, opts);
+  } else if (style === 'mech') {
+    // Armoured six-wheeled monster truck.
+    ctx.fillStyle = P.body2; rr(ctx, -16, -17, 7, 34, 3); ctx.fill(); ctx.fillStyle = P.body2; rr(ctx, 6, -17, 7, 34, 3); ctx.fill();
+    poly(ctx, [[27, 0], [23, -10], [12, -14.5], [-20, -14.5], [-26, -10], [-27, 0], [-26, 10], [-20, 14.5], [12, 14.5], [23, 10]], P.body, outline, 2);
+    ctx.save(); poly(ctx, [[27, 0], [23, -10], [12, -14.5], [-20, -14.5], [-26, -10], [-27, 0], [-26, 10], [-20, 14.5], [12, 14.5], [23, 10]], grad); ctx.fill(); ctx.restore();
+    // Armour plates.
+    ctx.fillStyle = P.body2; rr(ctx, 6, -11.5, 11, 23, 3); ctx.fill(); rr(ctx, -20, -10.5, 9, 21, 3); ctx.fill();
+    ctx.fillStyle = P.accent; rr(ctx, -18.5, -2, 6, 4, 1); ctx.fill();
+    // Cabin.
+    ctx.fillStyle = P.roof; rr(ctx, -8.5, -9.6, 14.5, 19.2, 4.5); ctx.fill(); ctx.strokeStyle = outline; ctx.lineWidth = 1.7; ctx.stroke();
+    drawGlass(ctx, P, 5.4, -8.8, 7.4, 17.6, 3);
+    drawGlass(ctx, P, -16.4, -8, 5.4, 16, 2.6);
+    // Roof gun turret / sensor.
+    ctx.fillStyle = '#222A3E'; circ(ctx, -1, 0, 4); ctx.fill(); ctx.fillStyle = P.accent; circ(ctx, -1, 0, 1.8); ctx.fill();
+    drawMechKit(ctx, P, car);
+    drawRoundel(ctx, { ...P, number: car.number }, -13, 0, 4.8, true);
+    drawLights(ctx, P, 22.6, 8.4, -24.2, 9.6, opts);
+  } else if (style === 'quantum') {
+    // Hover pod with a glowing plasma core.
+    poly(ctx, [[27, 0], [19, -9], [4, -14], [-18, -13.5], [-25, -8], [-25, 8], [-18, 13.5], [4, 14], [19, 9]], P.body, outline, 2);
+    ctx.save(); poly(ctx, [[27, 0], [19, -9], [4, -14], [-18, -13.5], [-25, -8], [-25, 8], [-18, 13.5], [4, 14], [19, 9]], grad); ctx.fill(); ctx.restore();
+    // Energy canopy.
+    ctx.fillStyle = P.glass; ctx.beginPath(); ctx.ellipse(2, 0, 12, 8.4, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = P.accent; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = 'rgba(125,249,255,0.35)'; ctx.beginPath(); ctx.ellipse(-1, -2.2, 6.5, 2.4, -0.2, 0, TAU); ctx.fill();
+    // Rear plasma core + side glow strips.
+    ctx.save(); ctx.shadowColor = P.glow; ctx.shadowBlur = 14;
+    ctx.fillStyle = P.accent; circ(ctx, -24, 0, 4.2); ctx.fill();
+    ctx.strokeStyle = P.roof; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(18, -7.4); ctx.lineTo(2, -12.2); ctx.lineTo(-17, -12); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(18, 7.4); ctx.lineTo(2, 12.2); ctx.lineTo(-17, 12); ctx.stroke();
+    ctx.restore();
+    drawQuantumRings(ctx, P, opts.time || 0);
+    drawRoundel(ctx, { ...P, number: car.number }, -5, 0, 4.6, true);
+    drawLights(ctx, P, 22.8, 6.8, -23.4, 8.8, opts);
+  } else if (style === 'sovereign') {
+    // Long gold grand tourer.
+    ctx.fillStyle = P.body2; rr(ctx, -10, -15.5, 22, 5.2, 2.5); ctx.fill(); rr(ctx, -10, 10.3, 22, 5.2, 2.5); ctx.fill();
+    poly(ctx, [[28, 0], [23, -6.2], [12, -10.4], [-10, -12.4], [-24, -11], [-25, -6], [-23, 0], [-25, 6], [-24, 11], [-10, 12.4], [12, 10.4], [23, 6.2]], P.body, outline, 2);
+    ctx.save(); poly(ctx, [[28, 0], [23, -6.2], [12, -10.4], [-10, -12.4], [-24, -11], [-25, -6], [-23, 0], [-25, 6], [-24, 11], [-10, 12.4], [12, 10.4], [23, 6.2]], grad); ctx.fill(); ctx.restore();
+    // Glass canopy + cream roof.
+    ctx.fillStyle = P.glass; ctx.beginPath(); ctx.ellipse(1, 0, 13, 7.2, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = outline; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = P.roof; rr(ctx, -10, -5, 8, 10, 3); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); ctx.ellipse(4, -2.2, 7, 2, -0.15, 0, TAU); ctx.fill();
+    drawSpoiler(ctx, P, 30, -25.5, P.body2, '#5A3C0C');
+    drawSovereignTrim(ctx, P);
+    drawRoundel(ctx, { ...P, number: car.number }, -14, 0, 4.6, true);
+    drawLights(ctx, P, 23.4, 6.8, -23.8, 8.6, opts);
   }
 
   // Custom extras.

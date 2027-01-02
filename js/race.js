@@ -282,8 +282,17 @@ export class Race {
 
     if (this.state === 'finishing' || k.finished) { this.autoPilot(k, dt); return; }
 
-    const steer = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
-    k.steerVis = lerp(k.steerVis, steer, 1 - Math.exp(-14 * dt));
+    const playerSteer = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
+
+    // Self-driving assist: the kart reads the circuit ahead and steers itself.
+    // Holding left/right still lets the player turn it manually.
+    const speedAbs = Math.abs(k.speed);
+    const look = clamp(74 + speedAbs * 0.27, 84, 205);
+    const aim = pointAt(g, k.raceDist + look, clamp(k.lateral * 0.5, -this.half + 34, this.half - 34));
+    const desired = Math.atan2(aim.y - k.y, aim.x - k.x);
+    const autoSteer = clamp(angleDiff(desired, k.angle) * 2.5, -1, 1);
+    const steer = playerSteer !== 0 ? clamp(playerSteer + autoSteer * 0.18, -1, 1) : autoSteer;
+    k.steerVis = lerp(k.steerVis, steer, 1 - Math.exp(-12 * dt));
 
     let boostMult = 1;
     if (k.star > 0) boostMult = 1.28;
@@ -341,7 +350,12 @@ export class Race {
       const over = sgn * (Math.abs(ns.lateral) - limit);
       k.x -= S.nx * over; k.y -= S.ny * over;
       k.lateral = sgn * limit;
-      k.speed *= Math.max(0, 1 - 2.6 * dt);
+      // Wall scrape: slide along the barrier and straighten out instead of
+      // stopping dead or getting stuck at an awkward angle.
+      const wallAngle = Math.atan2(S.ty, S.tx);
+      const along = Math.cos(k.angle - wallAngle) >= 0 ? wallAngle : wallAngle + Math.PI;
+      k.angle += angleDiff(along, k.angle) * Math.min(1, 7 * dt);
+      k.speed *= Math.max(0.94, 1 - 0.5 * dt);
       if (Math.abs(k.speed) > 170 && this.frame % 4 === 0) this.emitSparks(k.x, k.y, 2);
     }
   }
@@ -1000,7 +1014,7 @@ export class Race {
     if (k.hitFlash > 0) alpha = 0.72 + 0.28 * Math.sin(this.time * 48);
     drawKart(ctx, k.car, k.x, k.y, k.angle, {
       scale: k.isPlayer ? 0.98 : 0.95, player: k.isPlayer, steer: k.steerVis || 0,
-      glow: true, alpha, shadow: true
+      glow: true, alpha, shadow: true, time: this.time + (k.isPlayer ? 0 : (k.aiPhase || 0))
     });
     if (!k.isPlayer) {
       ctx.save();
